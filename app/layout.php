@@ -72,6 +72,7 @@ function render_header(string $title, array $opt = []): void
       <?= nav_link('/admin/bookings.php', 'Bookings') ?>
       <?= nav_link('/admin/settings.php', 'Event') ?>
       <?= nav_link('/admin/staff.php', 'Staff') ?>
+      <?= nav_link('/admin/delivery.php', 'Email & WhatsApp') ?>
     <?php endif; ?>
     <?= nav_link('/scan.php', 'Scanner') ?>
     <?= nav_link('/boxoffice.php', 'Box office') ?>

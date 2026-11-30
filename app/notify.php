@@ -73,21 +73,7 @@ function send_ticket_email(array $b): string
     }
     $s = settings();
     try {
-        $mail = new PHPMailer(true);
-        $mail->isSMTP();
-        $mail->Host = (string) config('mail.host');
-        $mail->Port = (int) config('mail.port', 587);
-        $mail->SMTPAuth = true;
-        $mail->Username = (string) config('mail.username');
-        $mail->Password = (string) config('mail.password');
-        $mail->SMTPSecure = config('mail.encryption') === 'ssl' ? PHPMailer::ENCRYPTION_SMTPS : PHPMailer::ENCRYPTION_STARTTLS;
-        $mail->Timeout = 15;
-        $mail->CharSet = PHPMailer::CHARSET_UTF8;
-
-        $mail->setFrom((string) config('mail.from_email'), (string) config('mail.from_name'));
-        if (config('mail.reply_to')) {
-            $mail->addReplyTo((string) config('mail.reply_to'));
-        }
+        $mail = make_mailer();
         $mail->addAddress((string) $b['email'], (string) $b['name']);
 
         $mail->Subject = 'Your ticket for ' . $s['event_name'] . ' — ' . $b['ref'];
@@ -104,6 +90,26 @@ function send_ticket_email(array $b): string
         app_log('error', 'Email failed', ['ref' => $b['ref'], 'error' => $msg]);
         return 'Error: ' . $msg;
     }
+}
+
+/** PHPMailer set up from mail.* config (SMTP, sender). Throws on bad sender. */
+function make_mailer(): PHPMailer
+{
+    $mail = new PHPMailer(true);
+    $mail->isSMTP();
+    $mail->Host = trim((string) config('mail.host'));
+    $mail->Port = (int) config('mail.port', 587);
+    $mail->SMTPAuth = true;
+    $mail->Username = trim((string) config('mail.username'));
+    $mail->Password = (string) config('mail.password');
+    $mail->SMTPSecure = strtolower((string) config('mail.encryption')) === 'ssl' ? PHPMailer::ENCRYPTION_SMTPS : PHPMailer::ENCRYPTION_STARTTLS;
+    $mail->Timeout = 15;
+    $mail->CharSet = PHPMailer::CHARSET_UTF8;
+    $mail->setFrom(trim((string) config('mail.from_email')), (string) config('mail.from_name'));
+    if (config('mail.reply_to')) {
+        $mail->addReplyTo(trim((string) config('mail.reply_to')));
+    }
+    return $mail;
 }
 
 function ticket_email_html(array $b, array $s): string

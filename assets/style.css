@@ -605,3 +605,12 @@ h1, h2, h3, .stat-card strong, .stub-title, .chip, .lede, .prose, .kv dd { overf
 }
 .kv { grid-template-columns: minmax(84px, 100px) minmax(0, 1fr); }
 @media (min-width: 720px) and (max-width: 959px) { .grid-2 { grid-template-columns: 1fr; } }
+
+/* Admin → Email & WhatsApp check */
+.delivery-result.ok { border-color: var(--ok); }
+.delivery-result.bad { border-color: var(--bad); }
+.delivery-result h2 { margin-top: 0; }
+.delivery-result .hint { background: #fff8dc; border: 2px dashed var(--ink); border-radius: 12px; padding: 10px 14px; }
+.transcript { color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: .78rem; line-height: 1.45; background: #faf7ef; border: 2px solid var(--ink); border-radius: 10px; padding: 12px; max-height: 360px; overflow: auto; }
+.test-form { margin-top: 18px; padding-top: 14px; border-top: 2px dashed rgba(17,17,17,.2); }
+.page-admin .kv + .inline-form { margin-top: 12px; }
