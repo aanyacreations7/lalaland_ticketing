@@ -185,6 +185,7 @@ function send_ticket_whatsapp(array $b): string
             'meta'     => wa_send_meta($b['phone'], $vars, $image),
             'interakt' => wa_send_interakt($b['phone'], $vars, $image),
             'aisensy'  => wa_send_aisensy($b['phone'], $b['name'], $vars, $image),
+            'wati'     => wa_send_wati($b['phone'], $b['ref'], $vars),
             default    => throw new RuntimeException('Unknown WhatsApp provider: ' . $provider),
         };
         return $resp;
@@ -263,6 +264,40 @@ function wa_send_aisensy(string $phone, string $name, array $vars, string $image
         return 'sent';
     }
     throw new RuntimeException($data['message'] ?? $data['errorMessage'] ?? ('HTTP ' . $status . ' ' . mb_substr($raw, 0, 150)));
+}
+
+/**
+ * WATI (wati.io) template API. The template uses named placeholders:
+ * {{name}}, {{event_name}}, {{event_date}}, {{ticket_link}}.
+ * API endpoint and token come from WATI → API Docs.
+ */
+function wa_send_wati(string $phone, string $ref, array $vars): string
+{
+    $endpoint = rtrim((string) config('whatsapp.wati_api_endpoint'), '/');
+    $token = trim((string) config('whatsapp.wati_access_token'));
+    $token = preg_replace('/^Bearer\s+/i', '', $token) ?? $token; // WATI shows the token with or without "Bearer "
+    if ($endpoint === '' || $token === '') {
+        throw new RuntimeException('WATI API endpoint or access token is not set.');
+    }
+    $names = ['name', 'event_name', 'event_date', 'ticket_link'];
+    $payload = [
+        'template_name'  => (string) config('whatsapp.template_name'),
+        'broadcast_name' => 'ticket_' . $ref,
+        'parameters'     => array_map(static fn($n, $v) => ['name' => $n, 'value' => (string) $v], $names, $vars),
+    ];
+    $url = $endpoint . '/api/v1/sendTemplateMessage?whatsappNumber=' . rawurlencode($phone);
+    [$status, $data, $raw] = http_json('POST', $url, $payload, ['Authorization: Bearer ' . $token]);
+    if ($status >= 200 && $status < 300 && ($data['result'] ?? false) === true) {
+        return 'sent';
+    }
+    if ($status === 401 || $status === 403) {
+        throw new RuntimeException('WATI rejected the access token (HTTP ' . $status . ').');
+    }
+    $why = $data['info'] ?? $data['message'] ?? $data['error'] ?? null;
+    if (($data['validWhatsAppNumber'] ?? true) === false) {
+        $why = 'Not a valid WhatsApp number';
+    }
+    throw new RuntimeException(is_string($why) && $why !== '' ? $why : ('HTTP ' . $status . ' ' . mb_substr($raw, 0, 150)));
 }
 
 /** @return array{0:string,1:string} [country code, local number] */

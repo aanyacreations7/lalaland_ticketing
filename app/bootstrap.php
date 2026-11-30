@@ -85,10 +85,32 @@ function env(string $key, ?string $default = null): ?string
     return $v === false || $v === '' ? $default : $v;
 }
 
-// Razorpay keys from the environment override app/config.php.
-foreach (['key_id' => 'RAZORPAY_KEY_ID', 'key_secret' => 'RAZORPAY_KEY_SECRET', 'webhook_secret' => 'RAZORPAY_WEBHOOK_SECRET'] as $cfgKey => $envKey) {
+// Secrets and service settings from the environment override app/config.php.
+foreach ([
+    'RAZORPAY_KEY_ID'         => ['razorpay', 'key_id'],
+    'RAZORPAY_KEY_SECRET'     => ['razorpay', 'key_secret'],
+    'RAZORPAY_WEBHOOK_SECRET' => ['razorpay', 'webhook_secret'],
+    'MAIL_ENABLED'            => ['mail', 'enabled'],
+    'SMTP_HOST'               => ['mail', 'host'],
+    'SMTP_PORT'               => ['mail', 'port'],
+    'SMTP_ENCRYPTION'         => ['mail', 'encryption'],
+    'SMTP_USERNAME'           => ['mail', 'username'],
+    'SMTP_PASSWORD'           => ['mail', 'password'],
+    'MAIL_FROM_EMAIL'         => ['mail', 'from_email'],
+    'MAIL_FROM_NAME'          => ['mail', 'from_name'],
+    'MAIL_REPLY_TO'           => ['mail', 'reply_to'],
+    'WHATSAPP_PROVIDER'       => ['whatsapp', 'provider'],
+    'WHATSAPP_TEMPLATE_NAME'  => ['whatsapp', 'template_name'],
+    'WHATSAPP_LANGUAGE'       => ['whatsapp', 'language'],
+    'WATI_API_ENDPOINT'       => ['whatsapp', 'wati_api_endpoint'],
+    'WATI_ACCESS_TOKEN'       => ['whatsapp', 'wati_access_token'],
+] as $envKey => [$section, $cfgKey]) {
     if (($v = env($envKey)) !== null) {
-        $GLOBALS['CONFIG']['razorpay'][$cfgKey] = $v;
+        $GLOBALS['CONFIG'][$section][$cfgKey] = match ($envKey) {
+            'MAIL_ENABLED' => in_array(strtolower($v), ['1', 'true', 'yes', 'on'], true),
+            'SMTP_PORT'    => (int) $v,
+            default        => $v,
+        };
     }
 }
 

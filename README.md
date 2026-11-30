@@ -40,11 +40,19 @@ After Razorpay KYC approval: generate **live** keys, add the webhook again in **
 Styled to match lalalandflea.com: cream `#FDFDF3`/`#FFFACF`, orange-red `#FF522B` (the admin "Accent colour"), sunshine `#FFD600`, periwinkle `#8585FF` headings with a black outline, pink `#FF007A`, Poppins for text. The main site's display face (Woodburger) is a custom font, so the app uses the free Google font **Rubik Mono One** as a close stand-in. In Admin → Event, set **Logo image URL** (e.g. the logo from your WordPress media library) and **Banner image URL** for the hero photo.
 
 ## Email setup (SMTP)
-Use Brevo, Zoho Mail or Amazon SES, not the Hostinger mailbox. Verify your sending domain (SPF and DKIM DNS records, which the provider shows you) so tickets don't land in spam. Then fill in `mail.*` in `config.php` and set `mail.enabled` to `true`.
+Use Brevo, Zoho Mail or Amazon SES, not the Hostinger mailbox. Verify your sending domain (SPF and DKIM DNS records, which the provider shows you) so tickets don't land in spam. Then fill in the email lines in `.env` (see `.env.example`) and set `MAIL_ENABLED=true`. `mail.*` in `config.php` works too, but `.env` wins.
 
 ## WhatsApp setup
-You need the WhatsApp Business API through Meta directly, Interakt or AiSensy, with a dedicated number not used in the normal WhatsApp app.
+You need the WhatsApp Business API through WATI, Meta directly, Interakt or AiSensy, with a dedicated number not used in the normal WhatsApp app.
 
+### WATI
+1. In WATI → **Broadcast → Templates → New Template**, create a **Utility** template named `event_ticket` (or set `WHATSAPP_TEMPLATE_NAME`). Body, with these exact placeholder names:
+   `Hi {{name}}, your ticket for {{event_name}} on {{event_date}} is confirmed. Show the QR code at the entry gate. View your ticket: {{ticket_link}}`
+   Submit it and wait for approval.
+2. In WATI → **API Docs**, copy the **API Endpoint** and the **Access Token**.
+3. In `.env`: `WHATSAPP_PROVIDER=wati`, `WATI_API_ENDPOINT=…`, `WATI_ACCESS_TOKEN=…` (with or without the leading `Bearer `).
+
+### Meta, Interakt, AiSensy
 Create one **Utility** template named as in `whatsapp.template_name`:
 - **Header:** Image
 - **Body** (4 variables, in this order):
@@ -52,9 +60,7 @@ Create one **Utility** template named as in `whatsapp.template_name`:
 
 After Meta approves it, set `whatsapp.provider` and that provider's key in `config.php`. For AiSensy, `template_name` is the **API campaign** name linked to the template.
 
-The Meta adapter follows the documented Cloud API format. The Interakt and AiSensy adapters follow their public APIs as known at build time: send one test ticket and check its WhatsApp status in Admin → Bookings before relying on them. If a send fails, the exact provider error is shown there.
-
----
+The Meta adapter follows the documented Cloud API format. The WATI, Interakt and AiSensy adapters follow their public APIs: send one test ticket and check its WhatsApp status in Admin → Bookings before relying on them. If a send fails, the exact provider error is shown there.
 
 ## For developers
 

@@ -29,6 +29,7 @@ return [
         'webhook_secret' => '',                  // different in test and live mode
     ],
 
+    // Mail and WhatsApp settings can also go in .env (see .env.example).
     'mail' => [
         'enabled'    => false, // set true once SMTP details below are filled in
         'host'       => 'smtp-relay.brevo.com',
@@ -42,7 +43,7 @@ return [
     ],
 
     'whatsapp' => [
-        'provider'      => 'none',         // none | meta | interakt | aisensy
+        'provider'      => 'none',         // none | meta | interakt | aisensy | wati
         'template_name' => 'event_ticket', // AiSensy: the API campaign name
         'language'      => 'en',
         'meta_api_version'      => 'v21.0',
@@ -50,6 +51,8 @@ return [
         'meta_access_token'     => '',     // permanent System User token
         'interakt_api_key'      => '',     // base64 key from Interakt developer settings
         'aisensy_api_key'       => '',
+        'wati_api_endpoint'     => '',     // WATI → API Docs, e.g. https://live-mt-server.wati.io/123456
+        'wati_access_token'     => '',     // WATI → API Docs → Access Token
     ],
 
     // Seats are held for unpaid (pending) bookings for this many minutes.
