@@ -137,7 +137,7 @@
           resetButton();
         }).catch(function () {
           // Payment went through at Razorpay; the webhook will issue the ticket.
-          showError('Payment received but confirmation is slow. Your ticket will arrive on WhatsApp/email shortly. Reference: ' + o.ref);
+          showError('Payment received but confirmation is slow. Please don\u2019t pay again: your ticket will be confirmed within a few minutes. Reference: ' + o.ref);
           resetButton();
         });
       },

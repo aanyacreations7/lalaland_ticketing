@@ -10,9 +10,9 @@ if (!$b || $b['status'] !== 'paid') {
     exit;
 }
 $s = settings();
-$utc = new DateTimeZone('UTC');
+// All-day entry: buyers are never shown a time.
 $start = new DateTimeImmutable($s['event_datetime'] ?: 'now');
-$end = $s['event_end_datetime'] ? new DateTimeImmutable($s['event_end_datetime']) : $start->modify('+3 hours');
+$end = ($s['event_end_datetime'] ? new DateTimeImmutable($s['event_end_datetime']) : $start)->modify('+1 day');
 
 $esc = static fn(string $v): string => addcslashes(str_replace(["\r\n", "\n"], '\n', $v), ',;\\');
 
@@ -24,8 +24,8 @@ $lines = [
     'BEGIN:VEVENT',
     'UID:' . $b['ref'] . '@' . (parse_url((string) config('base_url'), PHP_URL_HOST) ?: 'tickets'),
     'DTSTAMP:' . gmdate('Ymd\THis\Z'),
-    'DTSTART:' . $start->setTimezone($utc)->format('Ymd\THis\Z'),
-    'DTEND:' . $end->setTimezone($utc)->format('Ymd\THis\Z'),
+    'DTSTART;VALUE=DATE:' . $start->format('Ymd'),
+    'DTEND;VALUE=DATE:' . $end->format('Ymd'),
     'SUMMARY:' . $esc($s['event_name']),
     'LOCATION:' . $esc($s['event_venue']),
     'DESCRIPTION:' . $esc('Booking ' . $b['ref'] . ' · Admit ' . $b['quantity'] . "\nTicket: " . ticket_url($b)),

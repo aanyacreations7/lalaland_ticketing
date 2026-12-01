@@ -97,7 +97,7 @@ if (isset($_GET['id'])) {
         <?php if ($b['rzp_order_id']): ?><dt>Razorpay</dt><dd class="mono small"><?= e($b['rzp_order_id']) ?><br><?= e($b['rzp_payment_id'] ?? '') ?></dd><?php endif; ?>
         <dt>Entered</dt><dd><?= $b['checked_in_at'] ? e(fmt_datetime($b['checked_in_at'])) . ' by ' . e($userName($b['checked_in_by'])) : '<span class="muted">Not yet</span>' ?></dd>
         <dt>Email</dt><dd class="small <?= str_starts_with((string) $b['email_status'], 'Error') ? 'bad' : '' ?>"><?= e($b['email_status'] ?? '—') ?></dd>
-        <dt>WhatsApp</dt><dd class="small <?= str_starts_with((string) $b['wa_status'], 'Error') ? 'bad' : '' ?>"><?= e($b['wa_status'] ?? '—') ?></dd>
+        <?php if (whatsapp_on()): ?><dt>WhatsApp</dt><dd class="small <?= str_starts_with((string) $b['wa_status'], 'Error') ? 'bad' : '' ?>"><?= e($b['wa_status'] ?? '—') ?></dd><?php endif; ?>
       </dl>
     </div>
 
@@ -106,7 +106,7 @@ if (isset($_GET['id'])) {
       <div class="actions">
         <a class="btn" href="/ticket.php?t=<?= e($b['token']) ?>" target="_blank">Open ticket page</a>
         <?php if ($b['status'] === 'paid'): ?>
-          <?php foreach (['resend_both' => 'Resend email + WhatsApp', 'resend_email' => 'Resend email', 'resend_whatsapp' => 'Resend WhatsApp'] as $act => $lbl): ?>
+          <?php foreach (whatsapp_on() ? ['resend_both' => 'Resend email + WhatsApp', 'resend_email' => 'Resend email', 'resend_whatsapp' => 'Resend WhatsApp'] : ['resend_email' => 'Resend email'] as $act => $lbl): ?>
           <form method="post" data-confirm="<?= e($lbl) ?> to <?= e($b['name']) ?>?">
             <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $b['id'] ?>"><input type="hidden" name="action" value="<?= $act ?>">
             <button class="btn"><?= e($lbl) ?></button>

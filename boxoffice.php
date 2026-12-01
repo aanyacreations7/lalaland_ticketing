@@ -108,7 +108,7 @@ render_header('Box office', ['nav' => 'staff', 'body_class' => 'page-boxoffice']
   <div class="card sold-card">
     <p class="eyebrow">Sold · <?= e($last['ref']) ?></p>
     <h2><?= e($last['name']) ?> — admit <?= (int) $last['quantity'] ?></h2>
-    <p class="muted"><?= e(money((int) $last['amount_paise'])) ?> by <?= $last['payment_method'] === 'cash' ? 'cash' : 'UPI (direct)' ?>. Ticket is being sent on WhatsApp<?= $last['email'] ? ' and email' : '' ?>.</p>
+    <p class="muted"><?= e(money((int) $last['amount_paise'])) ?> by <?= $last['payment_method'] === 'cash' ? 'cash' : 'UPI (direct)' ?>. <?php $via = ticket_channels((string) $last['email'] !== ''); ?><?= $via !== '' ? 'Ticket is being sent by ' . e($via) . '.' : 'Show the buyer their ticket or check them in now.' ?></p>
     <div class="row-actions">
       <?php if (!$last['checked_in_at']): ?>
       <form method="post">
@@ -135,7 +135,7 @@ render_header('Box office', ['nav' => 'staff', 'body_class' => 'page-boxoffice']
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="sell">
     <label class="field"><span>Name</span><input name="name" value="<?= e($old['name']) ?>" required maxlength="120"></label>
-    <label class="field"><span>Phone (WhatsApp)</span><input name="phone" value="<?= e($old['phone']) ?>" required inputmode="tel"></label>
+    <label class="field"><span>Phone<?= whatsapp_on() ? ' (WhatsApp)' : '' ?></span><input name="phone" value="<?= e($old['phone']) ?>" required inputmode="tel"></label>
     <label class="field"><span>Email <em>(optional)</em></span><input name="email" type="email" value="<?= e($old['email']) ?>"></label>
     <label class="field"><span>Tickets</span>
       <select name="quantity" id="bo-qty" data-price="<?= $price ?>">

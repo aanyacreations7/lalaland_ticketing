@@ -42,7 +42,7 @@ render_header('Dashboard', ['nav' => 'admin', 'body_class' => 'page-admin']);
   <div class="admin-head">
     <div>
       <h1><?= display_text($s['event_name']) ?></h1>
-      <p class="muted"><?= e(fmt_datetime($s['event_datetime'])) ?><?= $s['event_venue'] ? ' · ' . e($s['event_venue']) : '' ?></p>
+      <p class="muted"><?= e(fmt_event_date($s['event_datetime'])) ?><?= $s['event_venue'] ? ' · ' . e($s['event_venue']) : '' ?></p>
     </div>
     <div class="switches">
       <span class="pill <?= $s['sales_open'] === '1' ? 'ok' : 'off' ?>">Online sales <?= $s['sales_open'] === '1' ? 'open' : 'closed' ?></span>
@@ -98,14 +98,14 @@ render_header('Dashboard', ['nav' => 'admin', 'body_class' => 'page-admin']);
   <section class="card attention">
     <h2>Needs attention: delivery failed</h2>
     <table class="table">
-      <thead><tr><th>Booking</th><th>Name</th><th>Email</th><th>WhatsApp</th></tr></thead>
+      <thead><tr><th>Booking</th><th>Name</th><th>Email</th><?php if (whatsapp_on()): ?><th>WhatsApp</th><?php endif; ?></tr></thead>
       <tbody>
       <?php foreach ($failures as $b): ?>
         <tr>
           <td><a href="/admin/bookings.php?id=<?= (int) $b['id'] ?>" class="mono"><?= e($b['ref']) ?></a></td>
           <td><?= e($b['name']) ?></td>
           <td class="small <?= str_starts_with((string) $b['email_status'], 'Error') ? 'bad' : '' ?>"><?= e($b['email_status'] ?? '—') ?></td>
-          <td class="small <?= str_starts_with((string) $b['wa_status'], 'Error') ? 'bad' : '' ?>"><?= e($b['wa_status'] ?? '—') ?></td>
+          <?php if (whatsapp_on()): ?><td class="small <?= str_starts_with((string) $b['wa_status'], 'Error') ? 'bad' : '' ?>"><?= e($b['wa_status'] ?? '—') ?></td><?php endif; ?>
         </tr>
       <?php endforeach; ?>
       </tbody>

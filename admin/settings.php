@@ -109,8 +109,8 @@ render_header('Event settings', ['nav' => 'admin', 'body_class' => 'page-admin']
       <label class="field"><span>Event name</span><input name="event_name" value="<?= e($s['event_name']) ?>" required maxlength="120"></label>
       <label class="field"><span>Tagline</span><input name="event_tagline" value="<?= e($s['event_tagline']) ?>" maxlength="200"></label>
       <div class="grid-2">
-        <label class="field"><span>Starts</span><input type="datetime-local" name="event_datetime" value="<?= e($toLocal($s['event_datetime'])) ?>" required></label>
-        <label class="field"><span>Ends <em>(optional, for calendars)</em></span><input type="datetime-local" name="event_end_datetime" value="<?= e($toLocal($s['event_end_datetime'])) ?>"></label>
+        <label class="field"><span>Event date <em>(the time isn't shown to buyers)</em></span><input type="datetime-local" name="event_datetime" value="<?= e($toLocal($s['event_datetime'])) ?>" required></label>
+        <label class="field"><span>Last day <em>(optional, for multi-day events)</em></span><input type="datetime-local" name="event_end_datetime" value="<?= e($toLocal($s['event_end_datetime'])) ?>"></label>
       </div>
       <label class="field"><span>Description</span><textarea name="event_description" rows="6"><?= e($s['event_description']) ?></textarea></label>
       <label class="field"><span>Photo 2 URL <em>(second polaroid in the hero; portrait works best)</em></span><input name="photo_2_url" value="<?= e($s['photo_2_url']) ?>" placeholder="https://lalalandflea.com/wp-content/uploads/....jpg"></label>

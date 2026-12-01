@@ -159,10 +159,11 @@ $waProvider = (string) config('whatsapp.provider', 'none');
 $recent = q("SELECT ref, name, email, phone, email_status, wa_status, paid_at FROM tk_bookings
              WHERE status = 'paid' ORDER BY paid_at DESC, id DESC LIMIT 8")->fetchAll();
 
-render_header('Email & WhatsApp', ['nav' => 'admin', 'body_class' => 'page-admin']);
+$pageTitle = whatsapp_on() ? 'Email & WhatsApp' : 'Email';
+render_header($pageTitle, ['nav' => 'admin', 'body_class' => 'page-admin']);
 ?>
 <main class="wrap admin">
-  <h1>Email &amp; WhatsApp</h1>
+  <h1><?= e($pageTitle) ?></h1>
 
   <?php if ($result): ?>
   <section class="card delivery-result <?= $result['ok'] ? 'ok' : 'bad' ?>">
@@ -206,6 +207,7 @@ render_header('Email & WhatsApp', ['nav' => 'admin', 'body_class' => 'page-admin
       </form>
     </div>
 
+    <?php if (whatsapp_on()): ?>
     <div class="card">
       <h2>WhatsApp settings the site is using</h2>
       <dl class="kv">
@@ -223,6 +225,7 @@ render_header('Email & WhatsApp', ['nav' => 'admin', 'body_class' => 'page-admin
       </form>
       <p class="muted small">The test uses your real template with sample values; its ticket link won't open a real ticket.</p>
     </div>
+    <?php endif; ?>
   </section>
 
   <section class="card">
@@ -231,7 +234,7 @@ render_header('Email & WhatsApp', ['nav' => 'admin', 'body_class' => 'page-admin
       <p class="muted">No paid bookings yet.</p>
     <?php else: ?>
     <table class="table">
-      <thead><tr><th>Booking</th><th>Name</th><th>Email</th><th>Email status</th><th>WhatsApp status</th></tr></thead>
+      <thead><tr><th>Booking</th><th>Name</th><th>Email</th><th>Email status</th><?php if (whatsapp_on()): ?><th>WhatsApp status</th><?php endif; ?></tr></thead>
       <tbody>
       <?php foreach ($recent as $r): ?>
         <tr>
@@ -239,7 +242,7 @@ render_header('Email & WhatsApp', ['nav' => 'admin', 'body_class' => 'page-admin
           <td><?= e($r['name']) ?></td>
           <td><?= e($r['email'] ?: '—') ?></td>
           <td><?= e($r['email_status'] ?: 'not tried') ?></td>
-          <td><?= e($r['wa_status'] ?: 'not tried') ?></td>
+          <?php if (whatsapp_on()): ?><td><?= e($r['wa_status'] ?: 'not tried') ?></td><?php endif; ?>
         </tr>
       <?php endforeach; ?>
       </tbody>

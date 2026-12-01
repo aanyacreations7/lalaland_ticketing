@@ -25,7 +25,7 @@ $extraRequired = $s['extra_field_required'] === '1';
 $lowStock = !$soldOut && $left <= max(10, (int) (capacity() * 0.1));
 
 render_header($s['event_name'], [
-    'description' => $s['event_tagline'] ?: fmt_datetime($s['event_datetime']) . ($s['event_venue'] ? ' · ' . $s['event_venue'] : ''),
+    'description' => $s['event_tagline'] ?: fmt_event_date($s['event_datetime']) . ($s['event_venue'] ? ' · ' . $s['event_venue'] : ''),
     'og_image'    => $banner ?: (brand_asset('og-image.jpg') ? url(brand_asset('og-image.jpg')) : ''),
     'body_class'  => $isGate ? 'page-event is-gate' : 'page-event',
 ]);
@@ -70,7 +70,7 @@ render_header($s['event_name'], [
       <h2 class="sec-title">Hyderabad’s <span class="hl">happiest</span> flea.</h2>
       <?php $rest = trim((string) (preg_split('/\R/u', trim($s['event_description']), 2)[1] ?? '')); if ($rest !== ''): ?><div class="prose"><?= nl2br(e($rest)) ?></div><?php endif; ?>
       <div class="stats">
-        <div class="stat-card s-sun"><strong><?= e(fmt_datetime($s['event_datetime'], 'j M')) ?></strong><span><?= e(fmt_datetime($s['event_datetime'], 'l · g:i A')) ?></span></div>
+        <div class="stat-card s-sun"><strong><?= e(fmt_datetime($s['event_datetime'], 'j M')) ?></strong><span><?= e(fmt_datetime($s['event_datetime'], 'l')) ?></span></div>
         <?php if ($s['event_venue']): $vw = preg_split('/[\s,]+/u', trim($s['event_venue']), 2); ?><div class="stat-card s-peri"><strong><?= e($vw[0]) ?></strong><span><?= e(trim($vw[1] ?? '', ' ,')) ?><?php if ($mapLink): ?><br><a href="<?= e($mapLink) ?>" target="_blank" rel="noopener">Get directions →</a><?php endif; ?></span></div><?php endif; ?>
         <div class="stat-card s-cream"><strong><?= e(money($price)) ?></strong><span>per person</span></div>
       </div>
@@ -105,7 +105,7 @@ render_header($s['event_name'], [
               <input name="name" required maxlength="120" autocomplete="name">
             </label>
             <label class="field">
-              <span>Phone (WhatsApp)</span>
+              <span>Phone<?= whatsapp_on() ? ' (WhatsApp)' : '' ?></span>
               <input name="phone" required inputmode="tel" autocomplete="tel" placeholder="98765 43210">
             </label>
             <label class="field">
@@ -139,7 +139,8 @@ render_header($s['event_name'], [
             <button class="btn btn-primary btn-block" type="submit">
               <span class="btn-label">Pay <span data-total><?= e(money($price)) ?></span></span>
             </button>
-            <p class="fineprint">Secure payment by Razorpay · UPI, cards, netbanking. Your ticket arrives on WhatsApp<?= $isGate ? '' : ' and email' ?>.</p>
+            <?php $via = ticket_channels(!$isGate); ?>
+            <p class="fineprint">Secure payment by Razorpay · UPI, cards, netbanking. Your ticket <?= $via !== '' ? 'arrives by ' . e($via) . ' and ' : '' ?>opens right after payment.</p>
           </form>
         <?php endif; ?>
       </div>

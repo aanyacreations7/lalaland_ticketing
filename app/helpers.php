@@ -140,6 +140,38 @@ function indian_number(float $n, int $decimals = 0): string
     return ($neg ? '-' : '') . $int . ($frac !== '' ? '.' . $frac : '');
 }
 
+/** Event date for buyers: date only, no time (e.g. "Sun, 6 Dec 2026"). */
+function fmt_event_date(?string $dt): string
+{
+    return fmt_datetime($dt, 'D, j M Y');
+}
+
+/** True when tickets are sent on WhatsApp (whatsapp.provider set). */
+function whatsapp_on(): bool
+{
+    $p = (string) config('whatsapp.provider', 'none');
+    return $p !== '' && $p !== 'none';
+}
+
+/** True when ticket emails are switched on. */
+function email_on(): bool
+{
+    return (bool) config('mail.enabled', false);
+}
+
+/** Where the ticket gets sent, for buyer-facing text: "email", "WhatsApp and email", or "". */
+function ticket_channels(bool $hasEmail): string
+{
+    $c = [];
+    if (whatsapp_on()) {
+        $c[] = 'WhatsApp';
+    }
+    if (email_on() && $hasEmail) {
+        $c[] = 'email';
+    }
+    return implode(' and ', $c);
+}
+
 function fmt_datetime(?string $dt, string $format = 'D, j M Y · g:i A'): string
 {
     if (!$dt) {

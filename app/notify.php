@@ -117,7 +117,7 @@ function ticket_email_html(array $b, array $s): string
     $accent = accent_color();
     $map = safe_url($s['event_map_link']);
     $rows = [
-        'Date'     => fmt_datetime($s['event_datetime']),
+        'Date'     => fmt_event_date($s['event_datetime']),
         'Venue'    => $s['event_venue'],
         'Name'     => $b['name'],
         'Admits'   => $b['quantity'] . ' ' . ((int) $b['quantity'] === 1 ? 'person' : 'people'),
@@ -157,7 +157,7 @@ function ticket_email_html(array $b, array $s): string
 function ticket_email_text(array $b, array $s): string
 {
     return "Your ticket for {$s['event_name']}\n\n"
-        . 'Date: ' . fmt_datetime($s['event_datetime']) . "\n"
+        . 'Date: ' . fmt_event_date($s['event_datetime']) . "\n"
         . ($s['event_venue'] ? "Venue: {$s['event_venue']}\n" : '')
         . "Name: {$b['name']}\n"
         . "Admits: {$b['quantity']}\n"
@@ -181,7 +181,7 @@ function send_ticket_whatsapp(array $b): string
     $vars = [
         (string) $b['name'],
         (string) $s['event_name'],
-        fmt_datetime($s['event_datetime']),
+        fmt_event_date($s['event_datetime']),
         ticket_url($b),
     ];
     $image = qr_url($b);
