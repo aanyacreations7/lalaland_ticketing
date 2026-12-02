@@ -78,7 +78,8 @@ render_header('Your ticket', ['head' => $head, 'body_class' => 'page-ticket']);
 
     <dl class="ticket-meta">
       <div><dt>Name</dt><dd><?= e($b['name']) ?></dd></div>
-      <div><dt>Tickets</dt><dd><?= (int) $b['quantity'] ?></dd></div>
+      <div><dt>Tickets</dt><dd><?= e(people_label(...booking_people($b))) ?></dd></div>
+      <?php if ($b['source'] === 'free'): ?><div><dt>Pass</dt><dd><?= e(FREE_CATEGORIES[$b['category']] ?? 'Free') ?></dd></div><?php endif; ?>
       <div><dt>Booking</dt><dd class="mono"><?= e($b['ref']) ?></dd></div>
     </dl>
   </article>

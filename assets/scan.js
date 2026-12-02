@@ -64,7 +64,7 @@
     } else if (res.result === 'error') {
       sub = res.message || 'Network problem — scan again.';
     }
-    if (res.ref) sub = (sub ? sub + ' · ' : '') + res.ref + (ok && res.quantity > 1 ? ' · ' + res.quantity + ' people' : '');
+    if (res.ref) sub = (sub ? sub + ' · ' : '') + res.ref + (ok && res.people ? ' · ' + res.people : '') + (res.category ? ' · FREE ' + res.category.toUpperCase() : '');
     document.getElementById('r-sub').textContent = sub;
     resultEl.hidden = false;
     showing = true;
@@ -182,7 +182,7 @@
           var done = !!b.checked_in_time;
           return '<li class="' + (done ? 'done' : '') + '">' +
             '<div><strong>' + esc(b.name) + '</strong> <span class="pill">' + b.quantity + '</span>' +
-            '<div class="muted small">' + esc(b.ref) + ' · ' + esc(b.phone) + ' · ' + esc(b.source) + '</div>' +
+            '<div class="muted small">' + esc(b.ref) + ' · ' + esc(b.phone) + ' · ' + esc(b.people || '') + ' · ' + esc(b.category ? 'free ' + b.category.toLowerCase() : b.source) + '</div>' +
             (done ? '<div class="small used">Entered ' + esc(b.checked_in_time) + (b.checked_in_by ? ' by ' + esc(b.checked_in_by) : '') + '</div>' : '') +
             '</div>' +
             (done ? '' : '<button class="btn btn-primary" data-checkin="' + b.id + '">Check in</button>') +

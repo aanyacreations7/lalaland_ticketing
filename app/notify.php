@@ -120,7 +120,7 @@ function ticket_email_html(array $b, array $s): string
         'Date'     => fmt_event_date($s['event_datetime']),
         'Venue'    => $s['event_venue'],
         'Name'     => $b['name'],
-        'Admits'   => $b['quantity'] . ' ' . ((int) $b['quantity'] === 1 ? 'person' : 'people'),
+        'Admits'   => people_label(...booking_people($b)),
         'Booking'  => $b['ref'],
     ];
     $rowsHtml = '';
@@ -160,7 +160,7 @@ function ticket_email_text(array $b, array $s): string
         . 'Date: ' . fmt_event_date($s['event_datetime']) . "\n"
         . ($s['event_venue'] ? "Venue: {$s['event_venue']}\n" : '')
         . "Name: {$b['name']}\n"
-        . "Admits: {$b['quantity']}\n"
+        . 'Admits: ' . people_label(...booking_people($b)) . "\n"
         . "Booking: {$b['ref']}\n\n"
         . 'View your ticket (QR code): ' . ticket_url($b) . "\n"
         . ($s['event_map_link'] ? 'Directions: ' . $s['event_map_link'] . "\n" : '')

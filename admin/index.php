@@ -5,11 +5,13 @@ require dirname(__DIR__) . '/app/bootstrap.php';
 require_role('admin');
 $s = settings();
 $counts = gate_counts();
+$pc = people_counts();
 $cap = capacity();
+$split = static fn(array $c, string $a = 'adults', string $ch = 'children'): string => people_label($c[$a], $c[$ch]);
 
 $revenue = (int) q_val("SELECT COALESCE(SUM(amount_paise),0) FROM tk_bookings WHERE status = 'paid'");
 $bySource = [];
-foreach (q("SELECT source, COUNT(*) AS bookings, COALESCE(SUM(quantity),0) AS tickets, COALESCE(SUM(amount_paise),0) AS amount
+foreach (q("SELECT source, COUNT(*) AS bookings, COALESCE(SUM(quantity),0) AS tickets, COALESCE(SUM(child_qty),0) AS children, COALESCE(SUM(amount_paise),0) AS amount
               FROM tk_bookings WHERE status = 'paid' GROUP BY source")->fetchAll() as $r) {
     $bySource[$r['source']] = $r;
 }
@@ -23,10 +25,10 @@ $cashByStaff = q(
 )->fetchAll();
 // Latest paid bookings, 10 per page (?lp=2 …)
 $latestPer = 10;
-$latestTotal = (int) q_val("SELECT COUNT(*) FROM tk_bookings WHERE status = 'paid'");
+$latestTotal = (int) q_val("SELECT COUNT(*) FROM tk_bookings WHERE status = 'paid' AND source <> 'free'");
 $latestPages = max(1, (int) ceil($latestTotal / $latestPer));
 $latestPage = min(max(1, (int) ($_GET['lp'] ?? 1)), $latestPages);
-$latest = q("SELECT * FROM tk_bookings WHERE status = 'paid' ORDER BY paid_at DESC, id DESC LIMIT $latestPer OFFSET " . (($latestPage - 1) * $latestPer))->fetchAll();
+$latest = q("SELECT * FROM tk_bookings WHERE status = 'paid' AND source <> 'free' ORDER BY paid_at DESC, id DESC LIMIT $latestPer OFFSET " . (($latestPage - 1) * $latestPer))->fetchAll();
 $latestLink = static fn(array $over = []) => (($p = (int) ($over['page'] ?? $latestPage)) > 1 ? '?lp=' . $p : '?') . '#latest';
 $failures = q(
     "SELECT * FROM tk_bookings WHERE status = 'paid'
@@ -55,14 +57,22 @@ render_header('Dashboard', ['nav' => 'admin', 'body_class' => 'page-admin']);
   <section class="stats">
     <div class="stat">
       <span>Tickets sold</span>
-      <strong><?= indian_number($counts['sold']) ?><small> / <?= indian_number($cap) ?></small></strong>
+      <strong><?= indian_number($pc['paid']['people']) ?></strong>
+      <em class="split"><?= e($split($pc['paid'])) ?></em>
       <div class="bar"><i style="width:<?= $cap ? min(100, round($counts['sold'] / $cap * 100)) : 0 ?>%"></i></div>
-      <?php if ($pendingNow): ?><em class="muted small"><?= $pendingNow ?> held in checkout</em><?php endif; ?>
+      <em class="muted small">Capacity used <?= indian_number($counts['sold']) ?> / <?= indian_number($cap) ?> (incl. free)<?= $pendingNow ? ' · ' . $pendingNow . ' held in checkout' : '' ?></em>
     </div>
-    <div class="stat"><span>Revenue (paid)</span><strong><?= e(money($revenue)) ?></strong></div>
+    <div class="stat"><span>Revenue (paid)</span><strong><?= e(money($revenue)) ?></strong><em class="muted small">Free tickets are not counted</em></div>
+    <div class="stat stat-free">
+      <span>Free tickets</span>
+      <strong><?= indian_number($pc['free']['people']) ?></strong>
+      <em class="split"><?= e($split($pc['free'])) ?></em>
+      <em class="muted small"><?= indian_number($pc['free']['entered']) ?> entered · <a href="/admin/free.php">Manage →</a></em>
+    </div>
     <div class="stat">
       <span>Entered</span>
       <strong><?= indian_number($counts['entered']) ?><small> / <?= indian_number($counts['sold']) ?></small></strong>
+      <em class="split"><?= e($split($pc['all'], 'entered_adults', 'entered_children')) ?></em>
       <div class="bar"><i style="width:<?= $counts['sold'] ? round($counts['entered'] / $counts['sold'] * 100) : 0 ?>%"></i></div>
     </div>
   </section>
@@ -71,10 +81,10 @@ render_header('Dashboard', ['nav' => 'admin', 'body_class' => 'page-admin']);
     <div class="card">
       <h2>Sales by channel</h2>
       <table class="table">
-        <thead><tr><th>Channel</th><th class="num">Bookings</th><th class="num">Tickets</th><th class="num">Amount</th></tr></thead>
+        <thead><tr><th>Channel</th><th class="num">Bookings</th><th class="num">Adults</th><th class="num">Children</th><th class="num">Amount</th></tr></thead>
         <tbody>
-        <?php foreach (['online' => 'Online', 'gate' => 'Gate (poster)', 'boxoffice' => 'Box office'] as $k => $label): $r = $bySource[$k] ?? ['bookings' => 0, 'tickets' => 0, 'amount' => 0]; ?>
-          <tr><td><?= $label ?></td><td class="num"><?= (int) $r['bookings'] ?></td><td class="num"><?= (int) $r['tickets'] ?></td><td class="num"><?= e(money((int) $r['amount'])) ?></td></tr>
+        <?php foreach (['online' => 'Online', 'gate' => 'Gate (poster)', 'boxoffice' => 'Box office', 'free' => 'Free tickets'] as $k => $label): $r = $bySource[$k] ?? ['bookings' => 0, 'tickets' => 0, 'children' => 0, 'amount' => 0]; ?>
+          <tr<?= $k === 'free' ? ' class="row-free"' : '' ?>><td><?= $label ?></td><td class="num"><?= (int) $r['bookings'] ?></td><td class="num"><?= (int) $r['tickets'] - (int) $r['children'] ?></td><td class="num"><?= (int) $r['children'] ?></td><td class="num"><?= $k === 'free' ? '<span class="muted">free</span>' : e(money((int) $r['amount'])) ?></td></tr>
         <?php endforeach; ?>
         </tbody>
       </table>
@@ -117,13 +127,13 @@ render_header('Dashboard', ['nav' => 'admin', 'body_class' => 'page-admin']);
     <div class="card-head"><h2>Latest bookings</h2><a href="/admin/bookings.php">All bookings →</a></div>
     <?php if (!$latest): ?><p class="muted">No paid bookings yet.</p><?php else: ?>
     <table class="table">
-      <thead><tr><th>Booking</th><th>Name</th><th class="num">Qty</th><th class="num">Amount</th><th>Channel</th><th>Paid</th></tr></thead>
+      <thead><tr><th>Booking</th><th>Name</th><th>Tickets</th><th class="num">Amount</th><th>Channel</th><th>Paid</th></tr></thead>
       <tbody>
       <?php foreach ($latest as $b): ?>
         <tr>
           <td><a class="mono" href="/admin/bookings.php?id=<?= (int) $b['id'] ?>"><?= e($b['ref']) ?></a></td>
           <td><?= e($b['name']) ?></td>
-          <td class="num"><?= (int) $b['quantity'] ?></td>
+          <td><?= e(people_label(...booking_people($b))) ?></td>
           <td class="num"><?= e(money((int) $b['amount_paise'])) ?></td>
           <td><?= e($b['source']) ?></td>
           <td class="small muted"><?= e(fmt_datetime($b['paid_at'], 'j M, g:i A')) ?></td>

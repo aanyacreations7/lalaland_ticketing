@@ -21,6 +21,8 @@ $out = array_map(static function (array $b) use (&$staffNames): array {
         'name'            => $b['name'],
         'phone'           => mask_phone($b['phone']),
         'quantity'        => (int) $b['quantity'],
+        'people'          => people_label(...booking_people($b)),
+        'category'        => $b['source'] === 'free' ? (FREE_CATEGORIES[$b['category']] ?? 'Free') : null,
         'source'          => $b['source'],
         'checked_in_time' => fmt_time($b['checked_in_at']),
         'checked_in_by'   => $by,

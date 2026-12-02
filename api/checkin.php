@@ -3,7 +3,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/app/bootstrap.php';
 
 /*
- * POST {token} or {booking_id}  →  {result, name, quantity, ref, checked_in_at, checked_in_by, counts}
+ * POST {token} or {booking_id}  →  {result, name, quantity, adults, children, people, category, ref, checked_in_at, checked_in_by, counts}
  * result: allowed | already_used | invalid | not_paid | cancelled
  * The decision is one atomic UPDATE (see check_in()).
  */

@@ -16,6 +16,8 @@ $salesOpen = $isGate ? $s['gate_sales_open'] === '1' : $s['sales_open'] === '1';
 $left = tickets_left();
 $soldOut = $left <= 0;
 $price = price_paise($source);
+$childPrice = child_price_paise();
+$childOn = child_tickets_on();
 $maxQty = max(0, min(max_per_booking(), $left));
 $banner = safe_url($s['banner_url']);
 $mapSrc = extract_map_src($s['event_map_embed']);
@@ -92,11 +94,15 @@ render_header($s['event_name'], [
           <div class="stub">
             <span class="stub-meta">Admit one · <?= e(fmt_datetime($s['event_datetime'], 'd.m.Y')) ?></span>
             <span class="stub-title">Grab your ticket</span>
+            <?php if ($childOn): ?>
+            <span class="stub-price"><?= e(money($price)) ?> <small>adult</small> · <?= e(money($childPrice)) ?> <small>child</small></span>
+            <?php else: ?>
             <span class="stub-price"><?= e(money($price)) ?> <small>per person</small></span>
+            <?php endif; ?>
           </div>
           <?php if ($lowStock): ?><p class="stock">Only <?= $left ?> left</p><?php endif; ?>
 
-          <form id="order-form" novalidate data-price="<?= $price ?>" data-source="<?= e($source) ?>">
+          <form id="order-form" novalidate data-price="<?= $price ?>" data-child-price="<?= $childOn ? $childPrice : 0 ?>" data-source="<?= e($source) ?>">
             <?= csrf_field() ?>
             <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
 
@@ -120,11 +126,27 @@ render_header($s['event_name'], [
             <?php endif; ?>
             <div class="field">
               <span>Tickets</span>
-              <div class="stepper" data-max="<?= $maxQty ?>">
-                <button type="button" data-step="-1" aria-label="One less">−</button>
-                <input name="quantity" type="number" value="1" min="1" max="<?= $maxQty ?>" inputmode="numeric" aria-label="Number of tickets">
-                <button type="button" data-step="1" aria-label="One more">+</button>
+              <div class="ticket-types" data-max="<?= $maxQty ?>">
+                <div class="ttype">
+                  <div class="ttype-info"><strong><?= $childOn ? 'Adult' : 'Tickets' ?></strong><?php if ($childOn): ?> <small>Age <?= e($s['adult_age_label']) ?></small><?php endif; ?><span class="ttype-price"><?= e(money($price)) ?></span></div>
+                  <div class="stepper" data-kind="adults">
+                    <button type="button" data-step="-1" aria-label="One less <?= $childOn ? 'adult' : 'ticket' ?>">−</button>
+                    <input name="adults" type="number" value="1" min="0" max="<?= $maxQty ?>" inputmode="numeric" aria-label="Number of <?= $childOn ? 'adult tickets' : 'tickets' ?>">
+                    <button type="button" data-step="1" aria-label="One more <?= $childOn ? 'adult' : 'ticket' ?>">+</button>
+                  </div>
+                </div>
+                <?php if ($childOn): ?>
+                <div class="ttype">
+                  <div class="ttype-info"><strong>Child</strong> <small>Age <?= e($s['child_age_label']) ?></small><span class="ttype-price"><?= e(money($childPrice)) ?></span></div>
+                  <div class="stepper" data-kind="children">
+                    <button type="button" data-step="-1" aria-label="One less child">−</button>
+                    <input name="children" type="number" value="0" min="0" max="<?= $maxQty ?>" inputmode="numeric" aria-label="Number of child tickets">
+                    <button type="button" data-step="1" aria-label="One more child">+</button>
+                  </div>
+                </div>
+                <?php endif; ?>
               </div>
+              <?php if ($childOn && trim($s['free_under_label']) !== ''): ?><p class="under5"><?= e($s['free_under_label']) ?></p><?php endif; ?>
             </div>
             <?php if (!$isGate && $s['terms']): ?>
             <label class="check">

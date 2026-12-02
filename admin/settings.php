@@ -30,6 +30,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         'logo_url'             => safe_url($p('logo_url')),
         'price_rupees'         => $p('price_rupees'),
         'gate_price_rupees'    => $p('gate_price_rupees'),
+        'child_price_rupees'   => $p('child_price_rupees'),
+        'child_age_label'      => mb_substr($p('child_age_label'), 0, 30),
+        'adult_age_label'      => mb_substr($p('adult_age_label'), 0, 30),
+        'free_under_label'     => mb_substr($p('free_under_label'), 0, 200),
         'capacity'             => $p('capacity'),
         'max_per_booking'      => $p('max_per_booking'),
         'sales_open'           => isset($_POST['sales_open']) ? '1' : '0',
@@ -51,6 +55,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
     if ($new['gate_price_rupees'] !== '' && (!is_numeric($new['gate_price_rupees']) || (float) $new['gate_price_rupees'] < 1)) {
         $errors[] = 'Gate price must be at least ₹1, or empty to use the normal price.';
+    }
+    if ($new['child_price_rupees'] !== '' && (!is_numeric($new['child_price_rupees']) || (float) $new['child_price_rupees'] < 1)) {
+        $errors[] = 'Child price must be at least ₹1, or empty to stop selling child tickets.';
     }
     if (!ctype_digit($new['capacity'])) {
         $errors[] = 'Capacity must be a whole number.';
@@ -97,10 +104,16 @@ render_header('Event settings', ['nav' => 'admin', 'body_class' => 'page-admin']
       <label class="toggle"><input type="checkbox" name="sales_open" <?= $s['sales_open'] === '1' ? 'checked' : '' ?>> <span>Online sales open</span></label>
       <label class="toggle"><input type="checkbox" name="gate_sales_open" <?= $s['gate_sales_open'] === '1' ? 'checked' : '' ?>> <span>Gate sales open (poster QR)</span></label>
       <div class="grid-3">
-        <label class="field"><span>Price (₹)</span><input name="price_rupees" inputmode="decimal" value="<?= e($s['price_rupees']) ?>" required></label>
-        <label class="field"><span>Gate / box office price (₹)</span><input name="gate_price_rupees" inputmode="decimal" value="<?= e($s['gate_price_rupees']) ?>" placeholder="Same as price"></label>
+        <label class="field"><span>Adult price (₹)</span><input name="price_rupees" inputmode="decimal" value="<?= e($s['price_rupees']) ?>" required></label>
+        <label class="field"><span>Adult gate / box office price (₹)</span><input name="gate_price_rupees" inputmode="decimal" value="<?= e($s['gate_price_rupees']) ?>" placeholder="Same as price"></label>
+        <label class="field"><span>Child price (₹) <em>(online, gate and box office; empty = no child tickets)</em></span><input name="child_price_rupees" inputmode="decimal" value="<?= e($s['child_price_rupees']) ?>" placeholder="No child tickets"></label>
         <label class="field"><span>Capacity (people)</span><input name="capacity" inputmode="numeric" value="<?= e($s['capacity']) ?>" required></label>
-        <label class="field"><span>Max tickets per booking</span><input name="max_per_booking" inputmode="numeric" value="<?= e($s['max_per_booking']) ?>" required></label>
+        <label class="field"><span>Max tickets per booking <em>(adults + children)</em></span><input name="max_per_booking" inputmode="numeric" value="<?= e($s['max_per_booking']) ?>" required></label>
+      </div>
+      <div class="grid-3">
+        <label class="field"><span>Adult age <em>(shown to buyers)</em></span><input name="adult_age_label" value="<?= e($s['adult_age_label']) ?>" maxlength="30" placeholder="16+"></label>
+        <label class="field"><span>Child age <em>(shown to buyers)</em></span><input name="child_age_label" value="<?= e($s['child_age_label']) ?>" maxlength="30" placeholder="5 to 15"></label>
+        <label class="field"><span>Note under the ticket counters</span><input name="free_under_label" value="<?= e($s['free_under_label']) ?>" maxlength="200" placeholder="Children under 5 enter free, no ticket needed."></label>
       </div>
     </section>
 

@@ -614,3 +614,27 @@ h1, h2, h3, .stat-card strong, .stub-title, .chip, .lede, .prose, .kv dd { overf
 .transcript { color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: .78rem; line-height: 1.45; background: #faf7ef; border: 2px solid var(--ink); border-radius: 10px; padding: 12px; max-height: 360px; overflow: auto; }
 .test-form { margin-top: 18px; padding-top: 14px; border-top: 2px dashed rgba(17,17,17,.2); }
 .page-admin .kv + .inline-form { margin-top: 12px; }
+
+/* Ticket types (adult / child) on the booking form and box office */
+.ticket-types { display: grid; gap: 10px; }
+.ttype { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 14px; background: #fff; }
+.ttype-info { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px; min-width: 0; }
+.ttype-info strong { font-size: 1.05rem; }
+.ttype-info small { color: var(--ink-2); font-weight: 600; }
+.ttype-price { flex-basis: 100%; font-weight: 800; }
+.ttype .stepper { width: 132px; flex: none; }
+.ttype .stepper button { width: 40px; height: 42px; }
+.ttype .stepper input { min-height: 42px; }
+.under5 { margin: 8px 2px 0; font-size: .85rem; color: var(--ink-2); }
+@media (max-width: 360px) { .ttype .stepper { width: 116px; } .ttype .stepper button { width: 34px; } }
+.bo-qr-link { margin: 4px 0 14px; }
+.bo-total { margin: 4px 0 14px; font-size: 1.05rem; }
+.stat .split { display: block; font-style: normal; font-weight: 700; font-size: .9rem; margin: 2px 0 6px; }
+.stat-free { background: var(--peri-2); }
+.table .row-free td { background: #f3f1ff; }
+.issued-card { border-color: var(--peri); }
+.issued-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+.issued-qr { width: 150px; height: 150px; image-rendering: pixelated; border: 2px solid var(--ink); border-radius: 10px; background: #fff; }
+.issued-row > div { flex: 1 1 220px; min-width: 0; }
+.page-admin .card > .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.page-admin .card > .filters input[type=search] { flex: 1 1 200px; }

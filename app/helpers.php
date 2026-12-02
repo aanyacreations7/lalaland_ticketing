@@ -219,6 +219,9 @@ function mask_phone(string $phone): string
 
 function pretty_phone(string $phone): string
 {
+    if ($phone === '') {
+        return '';
+    }
     if (preg_match('/^91(\d{5})(\d{5})$/', $phone, $m)) {
         return '+91 ' . $m[1] . ' ' . $m[2];
     }
@@ -312,6 +315,39 @@ function price_paise(string $source = 'online'): int
         }
     }
     return rupees_to_paise(setting('price_rupees', '0'));
+}
+
+/** Child ticket price (same online, at the gate and at the box office). */
+function child_price_paise(): int
+{
+    $c = trim(setting('child_price_rupees'));
+    return $c !== '' && is_numeric($c) ? rupees_to_paise($c) : 0;
+}
+
+/** True when child tickets are on sale (a child price is set). */
+function child_tickets_on(): bool
+{
+    return child_price_paise() > 0;
+}
+
+/** "2 adults + 1 child", "1 adult", "3 children". */
+function people_label(int $adults, int $children): string
+{
+    $parts = [];
+    if ($adults > 0) {
+        $parts[] = indian_number($adults) . ' ' . ($adults === 1 ? 'adult' : 'adults');
+    }
+    if ($children > 0) {
+        $parts[] = indian_number($children) . ' ' . ($children === 1 ? 'child' : 'children');
+    }
+    return $parts ? implode(' + ', $parts) : '0';
+}
+
+/** Adults and children in a booking row. */
+function booking_people(array $b): array
+{
+    $children = (int) ($b['child_qty'] ?? 0);
+    return [max(0, (int) $b['quantity'] - $children), $children];
 }
 
 /** Thrown when many buyers are queued for the capacity lock at once. */

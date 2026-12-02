@@ -5,10 +5,12 @@
   if (!form) return;
 
   var price = parseInt(form.dataset.price, 10) || 0;
+  var childPrice = parseInt(form.dataset.childPrice, 10) || 0;
   var source = form.dataset.source || 'online';
-  var qtyInput = form.querySelector('input[name="quantity"]');
-  var stepper = form.querySelector('.stepper');
-  var max = parseInt(stepper.dataset.max, 10) || 1;
+  var types = form.querySelector('.ticket-types');
+  var max = parseInt(types.dataset.max, 10) || 1;
+  var adultsInput = form.querySelector('input[name="adults"]');
+  var childrenInput = form.querySelector('input[name="children"]'); // absent when child tickets are off
   var totalEl = form.querySelector('[data-total]');
   var errorEl = form.querySelector('.form-error');
   var submitBtn = form.querySelector('button[type="submit"]');
@@ -19,24 +21,41 @@
     var r = paise / 100;
     return '₹' + r.toLocaleString('en-IN', { maximumFractionDigits: paise % 100 ? 2 : 0, minimumFractionDigits: paise % 100 ? 2 : 0 });
   }
-  function clampQty() {
-    var q = parseInt(qtyInput.value, 10);
-    if (isNaN(q) || q < 1) q = 1;
-    if (q > max) q = max;
-    qtyInput.value = q;
-    totalEl.textContent = rupees(price * q);
-    stepper.querySelector('[data-step="-1"]').disabled = q <= 1;
-    stepper.querySelector('[data-step="1"]').disabled = q >= max;
-    return q;
+  function num(input) {
+    var v = input ? parseInt(input.value, 10) : 0;
+    return isNaN(v) || v < 0 ? 0 : v;
   }
-  stepper.addEventListener('click', function (e) {
+  // Keeps adults + children between 1 and max; `changed` is the input the user just edited.
+  function counts(changed) {
+    var a = num(adultsInput), c = num(childrenInput);
+    if (a + c > max) {
+      if (changed === childrenInput) c = Math.max(0, max - a); else a = Math.max(0, max - c);
+    }
+    if (a + c < 1) {
+      if (changed === childrenInput && childrenInput) c = 1; else a = 1;
+    }
+    adultsInput.value = a;
+    if (childrenInput) childrenInput.value = c;
+    form.querySelectorAll('.stepper').forEach(function (st) {
+      var input = st.querySelector('input');
+      var v = num(input);
+      st.querySelector('[data-step="-1"]').disabled = v <= 0 || a + c <= 1;
+      st.querySelector('[data-step="1"]').disabled = a + c >= max;
+    });
+    totalEl.textContent = rupees(price * a + childPrice * c);
+    return { adults: a, children: c, total: a + c };
+  }
+  types.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-step]');
-    if (!btn) return;
-    qtyInput.value = (parseInt(qtyInput.value, 10) || 1) + parseInt(btn.dataset.step, 10);
-    clampQty();
+    if (!btn || btn.disabled) return;
+    var input = btn.closest('.stepper').querySelector('input');
+    input.value = num(input) + parseInt(btn.dataset.step, 10);
+    counts(input);
   });
-  qtyInput.addEventListener('input', clampQty);
-  clampQty();
+  [adultsInput, childrenInput].forEach(function (input) {
+    if (input) input.addEventListener('input', function () { counts(input); });
+  });
+  counts();
 
   function showError(msg, field) {
     errorEl.textContent = msg;
@@ -54,7 +73,8 @@
     if (label) submitBtn.querySelector('.btn-label').innerHTML = label;
   }
   function resetButton() {
-    setBusy(false, 'Pay <span data-total>' + rupees(price * clampQty()) + '</span>');
+    var n = counts();
+    setBusy(false, 'Pay <span data-total>' + rupees(price * n.adults + childPrice * n.children) + '</span>');
     totalEl = form.querySelector('[data-total]');
   }
 
@@ -90,7 +110,7 @@
     var fd = new FormData(form);
     var data = {
       name: fd.get('name'), email: fd.get('email') || '', phone: fd.get('phone'),
-      quantity: clampQty(), extra_value: fd.get('extra_value') || '',
+      adults: counts().adults, children: counts().children, extra_value: fd.get('extra_value') || '',
       terms: !!fd.get('terms'), website: fd.get('website') || '', source: source
     };
     var err = clientValidate(data);

@@ -73,7 +73,7 @@ if (isset($_GET['id'])) {
   <div class="admin-head">
     <div>
       <h1 class="mono"><?= e($b['ref']) ?></h1>
-      <p class="muted"><?= e($b['name']) ?> · admit <?= (int) $b['quantity'] ?></p>
+      <p class="muted"><?= e($b['name']) ?> · <?= e(people_label(...booking_people($b))) ?><?= $b['source'] === 'free' ? ' · free ' . e(strtolower(FREE_CATEGORIES[$b['category']] ?? 'ticket')) : '' ?></p>
     </div>
     <div class="switches">
       <span class="pill status-<?= e($b['status']) ?>"><?= e($b['status']) ?></span>
@@ -86,10 +86,11 @@ if (isset($_GET['id'])) {
       <h2>Details</h2>
       <dl class="kv">
         <dt>Name</dt><dd><?= e($b['name']) ?></dd>
-        <dt>Phone</dt><dd><a href="tel:+<?= e($b['phone']) ?>"><?= e(pretty_phone($b['phone'])) ?></a> · <a href="https://wa.me/<?= e($b['phone']) ?>" target="_blank" rel="noopener">WhatsApp</a></dd>
+        <dt>Phone</dt><dd><?php if ($b['phone'] !== ''): ?><a href="tel:+<?= e($b['phone']) ?>"><?= e(pretty_phone($b['phone'])) ?></a> · <a href="https://wa.me/<?= e($b['phone']) ?>" target="_blank" rel="noopener">WhatsApp</a><?php else: ?><span class="muted">—</span><?php endif; ?></dd>
         <dt>Email</dt><dd><?= $b['email'] ? e($b['email']) : '<span class="muted">—</span>' ?></dd>
         <?php if ($b['extra_value'] !== null && $b['extra_value'] !== ''): ?><dt><?= e($label ?: 'Extra') ?></dt><dd><?= e($b['extra_value']) ?></dd><?php endif; ?>
-        <dt>Tickets</dt><dd><?= (int) $b['quantity'] ?></dd>
+        <dt>Tickets</dt><dd><?= e(people_label(...booking_people($b))) ?></dd>
+        <?php if ($b['source'] === 'free'): ?><dt>Free pass</dt><dd><?= e(FREE_CATEGORIES[$b['category']] ?? 'Other') ?><?= $b['note'] ? ' · ' . e($b['note']) : '' ?><?= $b['batch'] ? ' · batch <span class="mono">' . e($b['batch']) . '</span>' : '' ?></dd><?php endif; ?>
         <dt>Amount</dt><dd><?= e(money((int) $b['amount_paise'])) ?></dd>
         <dt>Channel</dt><dd><?= e($b['source']) ?> · <?= e($b['payment_method']) ?><?= $b['created_by'] ? ' · sold by ' . e($userName($b['created_by'])) : '' ?></dd>
         <dt>Created</dt><dd><?= e(fmt_datetime($b['created_at'])) ?></dd>
@@ -163,6 +164,7 @@ $qTerm = trim((string) ($_GET['q'] ?? ''));
 $status = in_array($_GET['status'] ?? '', BOOKING_STATUSES, true) ? $_GET['status'] : '';
 $source = in_array($_GET['source'] ?? '', BOOKING_SOURCES, true) ? $_GET['source'] : '';
 $entered = in_array($_GET['entered'] ?? '', ['yes', 'no'], true) ? $_GET['entered'] : '';
+$kind = in_array($_GET['kind'] ?? '', ['paid', 'free'], true) ? $_GET['kind'] : '';
 $page = max(1, (int) ($_GET['page'] ?? 1));
 $perOptions = [10, 20, 50, 100];
 $per = in_array((int) ($_GET['per'] ?? 0), $perOptions, true) ? (int) $_GET['per'] : 10;
@@ -178,6 +180,11 @@ if ($status !== '') {
 if ($source !== '') {
     $where[] = 'source = ?';
     $params[] = $source;
+}
+if ($kind === 'paid') {
+    $where[] = "source <> 'free'";
+} elseif ($kind === 'free') {
+    $where[] = "source = 'free'";
 }
 if ($entered === 'yes') {
     $where[] = 'checked_in_at IS NOT NULL';
@@ -203,7 +210,7 @@ $page = min($page, $pages);
 $rows = q("SELECT * FROM tk_bookings $whereSql ORDER BY id DESC LIMIT $per OFFSET " . (($page - 1) * $per), $params)->fetchAll();
 
 $qs = static fn(array $over = []) => '?' . http_build_query(array_filter(array_merge(
-    ['q' => $qTerm, 'status' => $status, 'source' => $source, 'entered' => $entered, 'per' => $per === 10 ? null : $per, 'page' => $page],
+    ['q' => $qTerm, 'kind' => $kind, 'status' => $status, 'source' => $source, 'entered' => $entered, 'per' => $per === 10 ? null : $per, 'page' => $page],
     $over
 ), static fn($v) => $v !== null && $v !== '' && $v !== 1));
 
@@ -217,13 +224,18 @@ render_header('Bookings', ['nav' => 'admin', 'body_class' => 'page-admin']);
 
   <form class="filters card" method="get">
     <input type="search" name="q" value="<?= e($qTerm) ?>" placeholder="Name, phone, email or booking ID">
+    <select name="kind">
+      <option value="">Paid + free</option>
+      <option value="paid" <?= $kind === 'paid' ? 'selected' : '' ?>>Paid only</option>
+      <option value="free" <?= $kind === 'free' ? 'selected' : '' ?>>Free only</option>
+    </select>
     <select name="status">
       <option value="">Paid, failed, cancelled</option>
       <?php foreach (BOOKING_STATUSES as $st): ?><option value="<?= $st ?>" <?= $status === $st ? 'selected' : '' ?>><?= ucfirst($st) ?></option><?php endforeach; ?>
     </select>
     <select name="source">
       <option value="">All channels</option>
-      <?php foreach (BOOKING_SOURCES as $src): ?><option value="<?= $src ?>" <?= $source === $src ? 'selected' : '' ?>><?= $src === 'boxoffice' ? 'Box office' : ucfirst($src) ?></option><?php endforeach; ?>
+      <?php foreach (BOOKING_SOURCES as $src): ?><option value="<?= $src ?>" <?= $source === $src ? 'selected' : '' ?>><?= $src === 'boxoffice' ? 'Box office' : ($src === 'free' ? 'Free tickets' : ucfirst($src)) ?></option><?php endforeach; ?>
     </select>
     <select name="entered">
       <option value="">Entered: any</option>
@@ -237,7 +249,7 @@ render_header('Bookings', ['nav' => 'admin', 'body_class' => 'page-admin']);
   <div class="card table-scroll">
     <?php if (!$rows): ?><p class="muted">No bookings match.</p><?php else: ?>
     <table class="table">
-      <thead><tr><th>Booking</th><th>Name</th><th>Phone</th><th>Email</th><th class="num">Qty</th><th class="num">Amount</th><th>Channel</th><th>Status</th><th>Entered</th></tr></thead>
+      <thead><tr><th>Booking</th><th>Name</th><th>Phone</th><th>Email</th><th>Tickets</th><th class="num">Amount</th><th>Channel</th><th>Status</th><th>Entered</th></tr></thead>
       <tbody>
       <?php foreach ($rows as $b): ?>
         <tr>
@@ -245,9 +257,9 @@ render_header('Bookings', ['nav' => 'admin', 'body_class' => 'page-admin']);
           <td><?= e($b['name']) ?></td>
           <td class="small"><?= e(pretty_phone($b['phone'])) ?></td>
           <td class="small"><?= e($b['email']) ?></td>
-          <td class="num"><?= (int) $b['quantity'] ?></td>
-          <td class="num"><?= e(money((int) $b['amount_paise'])) ?></td>
-          <td class="small"><?= e($b['source']) ?></td>
+          <td class="small"><?= e(people_label(...booking_people($b))) ?></td>
+          <td class="num"><?= $b['source'] === 'free' ? '<span class="muted">free</span>' : e(money((int) $b['amount_paise'])) ?></td>
+          <td class="small"><?= $b['source'] === 'free' ? 'free · ' . e(strtolower(FREE_CATEGORIES[$b['category']] ?? 'other')) : e($b['source']) ?></td>
           <td><span class="pill status-<?= e($b['status']) ?>"><?= e($b['status']) ?></span></td>
           <td class="small"><?= $b['checked_in_at'] ? e(fmt_datetime($b['checked_in_at'], 'j M, g:i A')) : '<span class="muted">—</span>' ?></td>
         </tr>

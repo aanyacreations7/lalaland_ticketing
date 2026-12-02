@@ -107,6 +107,7 @@ function schema_sql(): array
         phone VARCHAR(20) NOT NULL,
         extra_value VARCHAR(255) NULL,
         quantity INT NOT NULL,
+        child_qty INT NOT NULL DEFAULT 0,
         amount_paise INT NOT NULL,
         source VARCHAR(16) NOT NULL DEFAULT 'online',
         payment_method VARCHAR(16) NOT NULL DEFAULT 'razorpay',
@@ -121,7 +122,10 @@ function schema_sql(): array
         wa_status VARCHAR(255) NULL,
         created_by INT NULL,
         cancelled_at DATETIME NULL,
-        ip VARCHAR(45) NULL
+        ip VARCHAR(45) NULL,
+        category VARCHAR(20) NULL,
+        note VARCHAR(255) NULL,
+        batch VARCHAR(16) NULL
     )$tail";
 
     $tables[] = "CREATE TABLE IF NOT EXISTS tk_settings (
@@ -166,6 +170,7 @@ function schema_sql(): array
         'CREATE UNIQUE INDEX uq_users_username ON tk_users (username)',
         'CREATE INDEX ix_scan_booking ON tk_scan_log (booking_id)',
         'CREATE INDEX ix_attempts_bucket ON tk_attempts (bucket, created_at)',
+        'CREATE INDEX ix_bookings_source ON tk_bookings (source, status)',
     ];
     if (db_driver() === 'sqlite') {
         $indexes = array_map(
@@ -194,6 +199,46 @@ function install_schema(): void
             q('INSERT INTO tk_settings (k, v) VALUES (?, ?)', [$k, $v]);
         }
     }
+    migrate_schema(); // fresh installs already have the columns; this records the version
+}
+
+const SCHEMA_VERSION = 2;
+
+/**
+ * Bring an existing database up to SCHEMA_VERSION. Safe to run many times and
+ * from several requests at once: "column already exists" errors are ignored.
+ * v2: child tickets (child_qty), free tickets (category, note, batch).
+ */
+function migrate_schema(): void
+{
+    $steps = [
+        2 => [
+            'ALTER TABLE tk_bookings ADD COLUMN child_qty INT NOT NULL DEFAULT 0',
+            'ALTER TABLE tk_bookings ADD COLUMN category VARCHAR(20) NULL',
+            'ALTER TABLE tk_bookings ADD COLUMN note VARCHAR(255) NULL',
+            'ALTER TABLE tk_bookings ADD COLUMN batch VARCHAR(16) NULL',
+            'CREATE INDEX ix_bookings_source ON tk_bookings (source, status)',
+        ],
+    ];
+    $current = (int) (q_val("SELECT v FROM tk_settings WHERE k = 'schema_version'") ?? 0);
+    foreach ($steps as $version => $sqls) {
+        if ($current >= $version) {
+            continue;
+        }
+        foreach ($sqls as $sql) {
+            try {
+                db()->exec($sql);
+            } catch (PDOException $e) {
+                $m = strtolower($e->getMessage());
+                if (!str_contains($m, 'duplicate column') && !str_contains($m, 'duplicate key name') && !str_contains($m, 'already exists')) {
+                    throw $e;
+                }
+            }
+        }
+        set_setting('schema_version', (string) $version);
+        $current = $version;
+        app_log('info', 'Database upgraded', ['schema_version' => $version]);
+    }
 }
 
 // ---- Settings ---------------------------------------------------------------
@@ -214,6 +259,10 @@ function settings_defaults(): array
         'logo_url'             => '',
         'price_rupees'         => '499',
         'gate_price_rupees'    => '',
+        'child_price_rupees'   => '249',
+        'child_age_label'      => '5 to 15',
+        'adult_age_label'      => '16+',
+        'free_under_label'     => 'Children under 5 enter free, no ticket needed.',
         'capacity'             => '200',
         'max_per_booking'      => '5',
         'sales_open'           => '0',
@@ -233,6 +282,10 @@ function settings(bool $refresh = false): array
         $cache = settings_defaults();
         foreach (q('SELECT k, v FROM tk_settings')->fetchAll() as $row) {
             $cache[$row['k']] = (string) $row['v'];
+        }
+        if ((int) ($cache['schema_version'] ?? 0) < SCHEMA_VERSION) {
+            migrate_schema();
+            $cache['schema_version'] = (string) SCHEMA_VERSION;
         }
     }
     return $cache;

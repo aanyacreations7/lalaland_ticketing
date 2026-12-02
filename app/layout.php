@@ -70,6 +70,7 @@ function render_header(string $title, array $opt = []): void
     <?php if ($nav === 'admin'): ?>
       <?= nav_link('/admin/', 'Dashboard') ?>
       <?= nav_link('/admin/bookings.php', 'Bookings') ?>
+      <?= nav_link('/admin/free.php', 'Free tickets') ?>
       <?= nav_link('/admin/settings.php', 'Event') ?>
       <?= nav_link('/admin/staff.php', 'Staff') ?>
       <?= nav_link('/admin/delivery.php', whatsapp_on() ? 'Email & WhatsApp' : 'Email') ?>
