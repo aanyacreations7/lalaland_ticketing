@@ -152,5 +152,11 @@ render_header('Event settings', ['nav' => 'admin', 'body_class' => 'page-admin']
 
     <div class="sticky-save"><button class="btn btn-primary">Save settings</button></div>
   </form>
+
+  <section class="card danger-zone">
+    <h2>Clear test data</h2>
+    <p class="muted">Finished testing? Delete all bookings, free tickets and scans before real sales start. Event details, prices and logins are kept.</p>
+    <a class="btn btn-danger" href="/admin/reset.php">Clear test data…</a>
+  </section>
 </main>
 <?php render_footer(['nav' => 'admin']);

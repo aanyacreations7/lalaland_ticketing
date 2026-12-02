@@ -638,3 +638,9 @@ h1, h2, h3, .stat-card strong, .stub-title, .chip, .lede, .prose, .kv dd { overf
 .issued-row > div { flex: 1 1 220px; min-width: 0; }
 .page-admin .card > .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .page-admin .card > .filters input[type=search] { flex: 1 1 200px; }
+.plain-list { margin: 6px 0 0; padding-left: 18px; }
+.plain-list li { margin: 4px 0; }
+.hint-box { margin: 16px 0 0; background: #fff8dc; border: 2px dashed var(--ink); border-radius: 12px; padding: 10px 14px; font-size: .9rem; }
+.danger-card .btn-danger, .danger-zone .btn-danger { background: #fff; border-width: 2px; border-color: var(--bad); color: var(--bad); font-weight: 800; }
+.danger-card .btn-danger:disabled { opacity: .5; cursor: not-allowed; }
+.danger-zone { margin-top: 28px; border-style: dashed; }

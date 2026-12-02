@@ -74,7 +74,7 @@ render_header($s['event_name'], [
       <div class="stats">
         <div class="stat-card s-sun"><strong><?= e(fmt_datetime($s['event_datetime'], 'j M')) ?></strong><span><?= e(fmt_datetime($s['event_datetime'], 'l')) ?></span></div>
         <?php if ($s['event_venue']): $vw = preg_split('/[\s,]+/u', trim($s['event_venue']), 2); ?><div class="stat-card s-peri"><strong><?= e($vw[0]) ?></strong><span><?= e(trim($vw[1] ?? '', ' ,')) ?><?php if ($mapLink): ?><br><a href="<?= e($mapLink) ?>" target="_blank" rel="noopener">Get directions →</a><?php endif; ?></span></div><?php endif; ?>
-        <div class="stat-card s-cream"><strong><?= e(money($price)) ?></strong><span>per person</span></div>
+        <div class="stat-card s-cream"><strong><?= e(money($price)) ?></strong><span><?= $childOn ? 'per adult · ' . e(money($childPrice)) . ' per child' : 'per person' ?></span></div>
       </div>
       <?php if ($mapSrc): ?>
       <div class="map"><iframe src="<?= e($mapSrc) ?>" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Venue map" allowfullscreen></iframe></div>
