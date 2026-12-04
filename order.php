@@ -53,8 +53,7 @@ if (mb_strlen($name) < 2 || mb_strlen($name) > 120) {
 if ($phone === null) {
     $errors['phone'] = 'Please enter a valid mobile number.';
 }
-$emailRequired = $source === 'online';
-if ($email === '' && $emailRequired) {
+if ($email === '') {
     $errors['email'] = 'Please enter your email.';
 } elseif ($email !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 190)) {
     $errors['email'] = 'Please enter a valid email.';

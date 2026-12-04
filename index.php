@@ -115,8 +115,9 @@ render_header($s['event_name'], [
               <input name="phone" required inputmode="tel" autocomplete="tel" placeholder="98765 43210">
             </label>
             <label class="field">
-              <span>Email<?= $isGate ? ' <em>(optional)</em>' : '' ?></span>
-              <input name="email" type="email" <?= $isGate ? '' : 'required' ?> maxlength="190" autocomplete="email" inputmode="email">
+              <span>Email</span>
+              <input name="email" type="email" required maxlength="190" autocomplete="email" inputmode="email" aria-describedby="email-note">
+              <small class="field-note" id="email-note">Your ticket will be sent to this email.</small>
             </label>
             <?php if ($extraLabel !== '' && !$isGate): ?>
             <label class="field">
@@ -161,8 +162,7 @@ render_header($s['event_name'], [
             <button class="btn btn-primary btn-block" type="submit">
               <span class="btn-label">Pay <span data-total><?= e(money($price)) ?></span></span>
             </button>
-            <?php $via = ticket_channels(!$isGate); ?>
-            <p class="fineprint">Secure payment by Razorpay · UPI, cards, netbanking. Your ticket <?= $via !== '' ? 'arrives by ' . e($via) . ' and ' : '' ?>opens right after payment.</p>
+            <p class="fineprint">Secure payment by Razorpay · UPI, cards, netbanking. Your ticket opens right after payment and is sent to your email.</p>
           </form>
         <?php endif; ?>
       </div>

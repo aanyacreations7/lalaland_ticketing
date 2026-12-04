@@ -644,3 +644,4 @@ h1, h2, h3, .stat-card strong, .stub-title, .chip, .lede, .prose, .kv dd { overf
 .danger-card .btn-danger, .danger-zone .btn-danger { background: #fff; border-width: 2px; border-color: var(--bad); color: var(--bad); font-weight: 800; }
 .danger-card .btn-danger:disabled { opacity: .5; cursor: not-allowed; }
 .danger-zone { margin-top: 28px; border-style: dashed; }
+.field-note { display: block; margin-top: 4px; font-size: .82rem; color: var(--ink-2); }
