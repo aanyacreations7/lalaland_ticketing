@@ -3,8 +3,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/app/bootstrap.php';
 
 /*
- * Free tickets (admin only): issue one pass, or a batch of passes each with
- * its own QR. Free tickets take a place (they count towards capacity) but are
+ * Free tickets (admin only): issue a free pass with its own QR. Free tickets take a place (they count towards capacity) but are
  * never counted as revenue, and are listed here separately from paid ones.
  */
 
@@ -16,7 +15,6 @@ $errors = [];
 $form = (string) ($_POST['form'] ?? '');
 $old = [
     'name' => '', 'phone' => '', 'email' => '', 'adults' => 1, 'children' => 0, 'category' => 'guest', 'note' => '',
-    'b_prefix' => '', 'b_count' => 10, 'b_adults' => 1, 'b_children' => 0, 'b_category' => 'sponsor', 'b_note' => '',
 ];
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
@@ -82,66 +80,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 exit;
             }
         }
-    } elseif ($form === 'bulk') {
-        $old = array_merge($old, [
-            'b_prefix'   => trim(preg_replace('/\s+/u', ' ', (string) ($_POST['b_prefix'] ?? '')) ?? ''),
-            'b_count'    => (int) ($_POST['b_count'] ?? 0),
-            'b_adults'   => max(0, (int) ($_POST['b_adults'] ?? 1)),
-            'b_children' => $childOn ? max(0, (int) ($_POST['b_children'] ?? 0)) : 0,
-            'b_category' => (string) ($_POST['b_category'] ?? ''),
-            'b_note'     => mb_substr(trim((string) ($_POST['b_note'] ?? '')), 0, 255),
-        ]);
-        $per = $old['b_adults'] + $old['b_children'];
-        if (mb_strlen($old['b_prefix']) < 2 || mb_strlen($old['b_prefix']) > 100) {
-            $errors[] = 'Enter a name for the passes, e.g. “Sponsor Coca Cola”.';
-        }
-        if ($old['b_count'] < 1 || $old['b_count'] > 500) {
-            $errors[] = 'Number of passes must be 1 to 500.';
-        }
-        if ($per < 1 || $per > 50) {
-            $errors[] = 'People per pass must be 1 to 50.';
-        }
-        if (!isset(FREE_CATEGORIES[$old['b_category']])) {
-            $errors[] = 'Choose a category.';
-        }
-        if (!$errors) {
-            $batch = 'B' . substr(preg_replace('/[^A-Z0-9]/', '', new_ref()) ?? '', -6);
-            try {
-                $made = with_capacity_lock(static function () use ($old, $per, $batch, $admin) {
-                    $need = $old['b_count'] * $per;
-                    if ($need > tickets_left()) {
-                        return null;
-                    }
-                    $n = 0;
-                    for ($i = 1; $i <= $old['b_count']; $i++) {
-                        create_booking([
-                            'name' => $old['b_prefix'] . ' #' . $i, 'email' => '', 'phone' => '',
-                            'quantity' => $per, 'child_qty' => $old['b_children'], 'amount_paise' => 0,
-                            'source' => 'free', 'payment_method' => 'free', 'status' => 'paid',
-                            'created_by' => (int) $admin['id'], 'category' => $old['b_category'],
-                            'note' => $old['b_note'] ?: null, 'batch' => $batch,
-                        ]);
-                        $n++;
-                    }
-                    return $n;
-                });
-            } catch (CapacityBusy) {
-                $made = false;
-            }
-            if ($made === false) {
-                $errors[] = 'Very busy right now. Please press Create passes again.';
-            } elseif ($made === null) {
-                $errors[] = 'Not enough places left: these passes need ' . ($old['b_count'] * $per) . ', only ' . tickets_left() . ' left. Raise the capacity in Admin → Event first.';
-            } else {
-                app_log('info', 'Free passes issued in bulk', ['batch' => $batch, 'count' => $made, 'category' => $old['b_category'], 'by' => $admin['id']]);
-                flash("$made free passes created (batch $batch).");
-                redirect('/admin/free-print.php?batch=' . $batch);
-            }
-        }
     }
 }
 
-// ---- Summary, batches, list ------------------------------------------------------
+// ---- Summary and list ------------------------------------------------------
 $byCat = [];
 foreach (q("SELECT category, COUNT(*) AS passes, COALESCE(SUM(quantity),0) AS people, COALESCE(SUM(child_qty),0) AS children,
                    COALESCE(SUM(CASE WHEN checked_in_at IS NOT NULL THEN quantity ELSE 0 END),0) AS entered
@@ -155,12 +97,6 @@ foreach ($byCat as $r) {
     }
 }
 $cancelled = (int) q_val("SELECT COUNT(*) FROM tk_bookings WHERE source = 'free' AND status = 'cancelled'");
-$batches = q("SELECT batch, MIN(category) AS category, MIN(created_at) AS created_at, COUNT(*) AS passes,
-                     COALESCE(SUM(quantity),0) AS people, SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS active,
-                     COALESCE(SUM(CASE WHEN checked_in_at IS NOT NULL THEN 1 ELSE 0 END),0) AS entered, MIN(name) AS first_name
-                FROM tk_bookings WHERE source = 'free' AND batch IS NOT NULL
-               GROUP BY batch ORDER BY MIN(id) DESC LIMIT 50")->fetchAll();
-
 $cat = isset(FREE_CATEGORIES[$_GET['cat'] ?? '']) ? (string) $_GET['cat'] : '';
 $qTerm = trim((string) ($_GET['q'] ?? ''));
 $where = ["source = 'free'"];
@@ -252,9 +188,9 @@ render_header('Free tickets', ['nav' => 'admin', 'body_class' => 'page-admin']);
 
   <?php foreach ($errors as $err): ?><p class="form-error"><?= e($err) ?></p><?php endforeach; ?>
 
-  <section class="grid-2">
+  <section>
     <form method="post" class="card" autocomplete="off">
-      <h2>Issue one free ticket</h2>
+      <h2>Issue a free ticket</h2>
       <?= csrf_field() ?><input type="hidden" name="form" value="one">
       <label class="field"><span>Name</span><input name="name" value="<?= e($form === 'one' ? $old['name'] : '') ?>" required maxlength="120"></label>
       <div class="grid-2">
@@ -270,48 +206,12 @@ render_header('Free tickets', ['nav' => 'admin', 'body_class' => 'page-admin']);
       <button class="btn btn-primary btn-block">Issue free ticket</button>
     </form>
 
-    <form method="post" class="card" autocomplete="off">
-      <h2>Issue passes in bulk</h2>
-      <p class="muted small">Creates separate passes, each with its own QR, on one printable sheet. Cut them out and hand them over.</p>
-      <?= csrf_field() ?><input type="hidden" name="form" value="bulk">
-      <label class="field"><span>Name on the passes</span><input name="b_prefix" value="<?= e($old['b_prefix']) ?>" required maxlength="100" placeholder="e.g. Sponsor Coca Cola"></label>
-      <div class="grid-3">
-        <label class="field"><span>Category</span><select name="b_category"><?= $catOptions($old['b_category']) ?></select></label>
-        <label class="field"><span>Number of passes</span><input name="b_count" type="number" min="1" max="500" value="<?= (int) $old['b_count'] ?>" required></label>
-        <label class="field"><span>Adults per pass</span><?= $countOptions('b_adults', 0, 10, $old['b_adults']) ?></label>
-        <?php if ($childOn): ?><label class="field"><span>Children per pass</span><?= $countOptions('b_children', 0, 10, $old['b_children']) ?></label><?php endif; ?>
-      </div>
-      <label class="field"><span>Note <em>(optional)</em></span><input name="b_note" value="<?= e($old['b_note']) ?>" maxlength="255"></label>
-      <button class="btn btn-primary btn-block">Create passes</button>
-    </form>
   </section>
-
-  <?php if ($batches): ?>
-  <section class="card">
-    <h2>Bulk batches</h2>
-    <table class="table">
-      <thead><tr><th>Batch</th><th>Passes for</th><th>Category</th><th class="num">Passes</th><th class="num">Entered</th><th>Created</th><th></th></tr></thead>
-      <tbody>
-      <?php foreach ($batches as $bt): ?>
-        <tr>
-          <td class="mono"><?= e($bt['batch']) ?></td>
-          <td><?= e(preg_replace('/\s#\d+$/', '', (string) $bt['first_name'])) ?></td>
-          <td><?= e(FREE_CATEGORIES[$bt['category']] ?? 'Other') ?></td>
-          <td class="num"><?= (int) $bt['active'] ?><?= (int) $bt['active'] < (int) $bt['passes'] ? ' <span class="muted small">(' . ((int) $bt['passes'] - (int) $bt['active']) . ' cancelled)</span>' : '' ?></td>
-          <td class="num"><?= (int) $bt['entered'] ?></td>
-          <td class="small muted"><?= e(fmt_datetime($bt['created_at'], 'j M, g:i A')) ?></td>
-          <td class="small"><a href="/admin/free-print.php?batch=<?= e($bt['batch']) ?>">Print</a> · <a href="/admin/export.php?kind=free&amp;batch=<?= e($bt['batch']) ?>">CSV</a></td>
-        </tr>
-      <?php endforeach; ?>
-      </tbody>
-    </table>
-  </section>
-  <?php endif; ?>
 
   <section class="card" id="list">
     <div class="card-head"><h2>All free tickets <span class="muted small"><?= indian_number($total) ?></span></h2></div>
     <form class="filters" method="get" action="#list">
-      <input type="search" name="q" value="<?= e($qTerm) ?>" placeholder="Name, email, booking ID or batch">
+      <input type="search" name="q" value="<?= e($qTerm) ?>" placeholder="Name, email or booking ID">
       <select name="cat"><option value="">All categories</option><?= $catOptions($cat) ?></select>
       <button class="btn btn-primary">Filter</button>
     </form>
