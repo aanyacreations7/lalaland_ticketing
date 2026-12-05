@@ -7,11 +7,12 @@ $s = settings();
 $counts = gate_counts();
 $pc = people_counts();
 $cap = capacity();
-$split = static fn(array $c, string $a = 'adults', string $ch = 'children'): string => people_label($c[$a], $c[$ch]);
+$split = static fn(array $c, string $pre = ''): string => people_label($c[$pre . 'adults'], $c[$pre . 'children'], $c[$pre . 'g2'], $c[$pre . 'g4']);
 
 $revenue = (int) q_val("SELECT COALESCE(SUM(amount_paise),0) FROM tk_bookings WHERE status = 'paid'");
 $bySource = [];
-foreach (q("SELECT source, COUNT(*) AS bookings, COALESCE(SUM(quantity),0) AS tickets, COALESCE(SUM(child_qty),0) AS children, COALESCE(SUM(amount_paise),0) AS amount
+foreach (q("SELECT source, COUNT(*) AS bookings, COALESCE(SUM(quantity),0) AS tickets, COALESCE(SUM(child_qty),0) AS children,
+                   COALESCE(SUM(group2_qty),0) AS g2, COALESCE(SUM(group4_qty),0) AS g4, COALESCE(SUM(amount_paise),0) AS amount
               FROM tk_bookings WHERE status = 'paid' GROUP BY source")->fetchAll() as $r) {
     $bySource[$r['source']] = $r;
 }
@@ -72,7 +73,7 @@ render_header('Dashboard', ['nav' => 'admin', 'body_class' => 'page-admin']);
     <div class="stat">
       <span>Entered</span>
       <strong><?= indian_number($counts['entered']) ?><small> / <?= indian_number($counts['sold']) ?></small></strong>
-      <em class="split"><?= e($split($pc['all'], 'entered_adults', 'entered_children')) ?></em>
+      <em class="split"><?= e($split($pc['all'], 'entered_')) ?></em>
       <div class="bar"><i style="width:<?= $counts['sold'] ? round($counts['entered'] / $counts['sold'] * 100) : 0 ?>%"></i></div>
     </div>
   </section>
@@ -81,10 +82,10 @@ render_header('Dashboard', ['nav' => 'admin', 'body_class' => 'page-admin']);
     <div class="card">
       <h2>Sales by channel</h2>
       <table class="table">
-        <thead><tr><th>Channel</th><th class="num">Bookings</th><th class="num">Adults</th><th class="num">Children</th><th class="num">Amount</th></tr></thead>
+        <thead><tr><th>Channel</th><th class="num">Bookings</th><th class="num">Adults</th><th class="num">Children</th><th class="num">In groups</th><th class="num">Amount</th></tr></thead>
         <tbody>
-        <?php foreach (['online' => 'Online', 'gate' => 'Gate (poster)', 'boxoffice' => 'Box office', 'free' => 'Free tickets'] as $k => $label): $r = $bySource[$k] ?? ['bookings' => 0, 'tickets' => 0, 'children' => 0, 'amount' => 0]; ?>
-          <tr<?= $k === 'free' ? ' class="row-free"' : '' ?>><td><?= $label ?></td><td class="num"><?= (int) $r['bookings'] ?></td><td class="num"><?= (int) $r['tickets'] - (int) $r['children'] ?></td><td class="num"><?= (int) $r['children'] ?></td><td class="num"><?= $k === 'free' ? '<span class="muted">free</span>' : e(money((int) $r['amount'])) ?></td></tr>
+        <?php foreach (['online' => 'Online', 'gate' => 'Gate (poster)', 'boxoffice' => 'Box office', 'free' => 'Free tickets'] as $k => $label): $r = $bySource[$k] ?? ['bookings' => 0, 'tickets' => 0, 'children' => 0, 'g2' => 0, 'g4' => 0, 'amount' => 0]; $gp = 2 * (int) $r['g2'] + 4 * (int) $r['g4']; ?>
+          <tr<?= $k === 'free' ? ' class="row-free"' : '' ?>><td><?= $label ?></td><td class="num"><?= (int) $r['bookings'] ?></td><td class="num"><?= (int) $r['tickets'] - (int) $r['children'] - $gp ?></td><td class="num"><?= (int) $r['children'] ?></td><td class="num" title="<?= (int) $r['g2'] ?> × group of 2, <?= (int) $r['g4'] ?> × group of 4"><?= $gp ?></td><td class="num"><?= $k === 'free' ? '<span class="muted">free</span>' : e(money((int) $r['amount'])) ?></td></tr>
         <?php endforeach; ?>
         </tbody>
       </table>

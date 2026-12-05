@@ -44,7 +44,12 @@ $phone = normalize_phone((string) ($in['phone'] ?? ''));
 // Adults and children. Older clients send only "quantity" (all adults).
 $adults = filter_var($in['adults'] ?? ($in['quantity'] ?? null), FILTER_VALIDATE_INT);
 $children = child_tickets_on() ? filter_var($in['children'] ?? 0, FILTER_VALIDATE_INT) : 0;
-$qty = ($adults === false || $children === false) ? false : $adults + $children;
+// Group packs (number of packs). Ignored unless that pack is switched on in Admin → Event.
+$packs = group_packs();
+$g2 = isset($packs[2]) ? filter_var($in['group2'] ?? 0, FILTER_VALIDATE_INT) : 0;
+$g4 = isset($packs[4]) ? filter_var($in['group4'] ?? 0, FILTER_VALIDATE_INT) : 0;
+$qty = ($adults === false || $children === false || $g2 === false || $g4 === false)
+    ? false : $adults + $children + 2 * $g2 + 4 * $g4;
 $extra = trim((string) ($in['extra_value'] ?? ''));
 
 if (mb_strlen($name) < 2 || mb_strlen($name) > 120) {
@@ -59,8 +64,8 @@ if ($email === '') {
     $errors['email'] = 'Please enter a valid email.';
 }
 $max = max_per_booking();
-if ($qty === false || $adults < 0 || $children < 0 || $qty < 1 || $qty > $max) {
-    $errors['quantity'] = "You can book 1 to $max tickets at a time.";
+if ($qty === false || $adults < 0 || $children < 0 || $g2 < 0 || $g4 < 0 || $qty < 1 || $qty > $max) {
+    $errors['quantity'] = "You can book up to $max people at a time (a Group of 4 counts as 4).";
 }
 if ($source === 'online' && trim($s['extra_field_label']) !== '') {
     if ($s['extra_field_required'] === '1' && $extra === '') {
@@ -78,20 +83,22 @@ if ($errors) {
 }
 
 // ---- Hold seats + create pending booking (serialised) ---------------------------
-$amount = price_paise($source) * (int) $adults + child_price_paise() * (int) $children;
+$amount = price_paise($source) * (int) $adults + child_price_paise() * (int) $children
+    + ($packs[2] ?? 0) * (int) $g2 + ($packs[4] ?? 0) * (int) $g4;
 if ($amount < 100 || ($adults > 0 && price_paise($source) < 100)) {
     json_error('Ticket price is not set up yet.', 409);
 }
 
 try {
-    $booking = with_capacity_lock(static function () use ($name, $email, $phone, $extra, $qty, $children, $amount, $source) {
+    $booking = with_capacity_lock(static function () use ($name, $email, $phone, $extra, $qty, $children, $g2, $g4, $amount, $source) {
         $left = tickets_left();
         if ($qty > $left) {
             return $left <= 0 ? 'sold_out' : $left;
         }
         return create_booking([
             'name' => $name, 'email' => $email, 'phone' => $phone, 'extra_value' => $extra ?: null,
-            'quantity' => $qty, 'child_qty' => (int) $children, 'amount_paise' => $amount, 'source' => $source,
+            'quantity' => $qty, 'child_qty' => (int) $children, 'group2_qty' => (int) $g2, 'group4_qty' => (int) $g4,
+            'amount_paise' => $amount, 'source' => $source,
             'payment_method' => 'razorpay', 'status' => 'pending',
         ]);
     });
@@ -132,7 +139,7 @@ json_out([
     'phone'       => $phone,
     'ref'         => $booking['ref'],
     'event_name'  => $s['event_name'],
-    'description' => people_label((int) $adults, (int) $children),
+    'description' => people_label((int) $adults, (int) $children, (int) $g2, (int) $g4),
     'brand'       => (string) config('organiser_name'),
     'color'       => accent_color(),
 ]);

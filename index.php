@@ -18,6 +18,7 @@ $soldOut = $left <= 0;
 $price = price_paise($source);
 $childPrice = child_price_paise();
 $childOn = child_tickets_on();
+$packs = group_packs(); // [size => price paise], same online, gate and box office
 $maxQty = max(0, min(max_per_booking(), $left));
 $banner = safe_url($s['banner_url']);
 $mapSrc = extract_map_src($s['event_map_embed']);
@@ -74,7 +75,7 @@ render_header($s['event_name'], [
       <div class="stats">
         <div class="stat-card s-sun"><strong><?= e(fmt_datetime($s['event_datetime'], 'j M')) ?></strong><span><?= e(fmt_datetime($s['event_datetime'], 'l')) ?></span></div>
         <?php if ($s['event_venue']): $vw = preg_split('/[\s,]+/u', trim($s['event_venue']), 2); ?><div class="stat-card s-peri"><strong><?= e($vw[0]) ?></strong><span><?= e(trim($vw[1] ?? '', ' ,')) ?><?php if ($mapLink): ?><br><a href="<?= e($mapLink) ?>" target="_blank" rel="noopener">Get directions →</a><?php endif; ?></span></div><?php endif; ?>
-        <div class="stat-card s-cream"><strong><?= e(money($price)) ?></strong><span><?= $childOn ? 'per adult · ' . e(money($childPrice)) . ' per child' : 'per person' ?></span></div>
+        <div class="stat-card s-cream"><strong><?= e(money($price)) ?></strong><span><?= $childOn ? 'per adult · ' . e(money($childPrice)) . ' per child' : 'per person' ?><?= $packs ? ' · groups from ' . e(money(min($packs))) : '' ?></span></div>
       </div>
       <?php if ($mapSrc): ?>
       <div class="map"><iframe src="<?= e($mapSrc) ?>" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Venue map" allowfullscreen></iframe></div>
@@ -130,7 +131,7 @@ render_header($s['event_name'], [
               <div class="ticket-types" data-max="<?= $maxQty ?>">
                 <div class="ttype">
                   <div class="ttype-info"><strong><?= $childOn ? 'Adult' : 'Tickets' ?></strong><?php if ($childOn): ?> <small>Age <?= e($s['adult_age_label']) ?></small><?php endif; ?><span class="ttype-price"><?= e(money($price)) ?></span></div>
-                  <div class="stepper" data-kind="adults">
+                  <div class="stepper" data-kind="adults" data-people="1" data-price="<?= $price ?>">
                     <button type="button" data-step="-1" aria-label="One less <?= $childOn ? 'adult' : 'ticket' ?>">−</button>
                     <input name="adults" type="number" value="1" min="0" max="<?= $maxQty ?>" inputmode="numeric" aria-label="Number of <?= $childOn ? 'adult tickets' : 'tickets' ?>">
                     <button type="button" data-step="1" aria-label="One more <?= $childOn ? 'adult' : 'ticket' ?>">+</button>
@@ -139,13 +140,23 @@ render_header($s['event_name'], [
                 <?php if ($childOn): ?>
                 <div class="ttype">
                   <div class="ttype-info"><strong>Child</strong> <small>Age <?= e($s['child_age_label']) ?></small><span class="ttype-price"><?= e(money($childPrice)) ?></span></div>
-                  <div class="stepper" data-kind="children">
+                  <div class="stepper" data-kind="children" data-people="1" data-price="<?= $childPrice ?>">
                     <button type="button" data-step="-1" aria-label="One less child">−</button>
                     <input name="children" type="number" value="0" min="0" max="<?= $maxQty ?>" inputmode="numeric" aria-label="Number of child tickets">
                     <button type="button" data-step="1" aria-label="One more child">+</button>
                   </div>
                 </div>
                 <?php endif; ?>
+                <?php foreach ($packs as $size => $gp): $save = $price * $size - $gp; ?>
+                <div class="ttype ttype-group">
+                  <div class="ttype-info"><strong>Group of <?= $size ?></strong> <small>any ages</small><span class="ttype-price"><?= e(money($gp)) ?><?php if ($save > 0): ?> <em class="save">save <?= e(money($save)) ?></em><?php endif; ?></span></div>
+                  <div class="stepper" data-kind="group<?= $size ?>" data-people="<?= $size ?>" data-price="<?= $gp ?>">
+                    <button type="button" data-step="-1" aria-label="One less group of <?= $size ?>">−</button>
+                    <input name="group<?= $size ?>" type="number" value="0" min="0" max="<?= intdiv($maxQty, $size) ?>" inputmode="numeric" aria-label="Number of groups of <?= $size ?>">
+                    <button type="button" data-step="1" aria-label="One more group of <?= $size ?>">+</button>
+                  </div>
+                </div>
+                <?php endforeach; ?>
               </div>
               <?php if ($childOn && trim($s['free_under_label']) !== ''): ?><p class="under5"><?= e($s['free_under_label']) ?></p><?php endif; ?>
             </div>

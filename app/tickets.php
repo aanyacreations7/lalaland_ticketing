@@ -13,7 +13,8 @@ const BOOKING_STATUSES = ['pending', 'paid', 'failed', 'cancelled'];
 /**
  * Insert a booking. Ref and token are generated here.
  * quantity is the total number of people; child_qty of them are children.
- * @param array{name:string,email?:string,phone:string,extra_value?:?string,quantity:int,child_qty?:int,amount_paise:int,source:string,payment_method:string,status:string,created_by?:?int,category?:?string,note?:?string,batch?:?string} $b
+ * group2_qty / group4_qty are numbers of group packs (their people are included in quantity).
+ * @param array{name:string,email?:string,phone:string,extra_value?:?string,quantity:int,child_qty?:int,group2_qty?:int,group4_qty?:int,amount_paise:int,source:string,payment_method:string,status:string,created_by?:?int,category?:?string,note?:?string,batch?:?string} $b
  */
 function create_booking(array $b): array
 {
@@ -24,12 +25,12 @@ function create_booking(array $b): array
         try {
             q(
                 'INSERT INTO tk_bookings
-                    (ref, token, name, email, phone, extra_value, quantity, child_qty, amount_paise, source,
+                    (ref, token, name, email, phone, extra_value, quantity, child_qty, group2_qty, group4_qty, amount_paise, source,
                      payment_method, status, created_at, paid_at, created_by, ip, category, note, batch)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 [
                     $ref, $token, $b['name'], $b['email'] ?? '', $b['phone'], $b['extra_value'] ?? null,
-                    $b['quantity'], (int) ($b['child_qty'] ?? 0), $b['amount_paise'], $b['source'], $b['payment_method'], $b['status'],
+                    $b['quantity'], (int) ($b['child_qty'] ?? 0), (int) ($b['group2_qty'] ?? 0), (int) ($b['group4_qty'] ?? 0), $b['amount_paise'], $b['source'], $b['payment_method'], $b['status'],
                     $now, $b['status'] === 'paid' ? $now : null, $b['created_by'] ?? null, client_ip(),
                     $b['category'] ?? null, $b['note'] ?? null, $b['batch'] ?? null,
                 ]
@@ -158,6 +159,7 @@ function check_in(array $key, int $staffId): array
             'quantity'      => (int) $booking['quantity'],
             'adults'        => booking_people($booking)[0],
             'children'      => booking_people($booking)[1],
+            'groups'        => ['2' => booking_people($booking)[2], '4' => booking_people($booking)[3]],
             'people'        => people_label(...booking_people($booking)),
             'category'      => $booking['source'] === 'free' ? (FREE_CATEGORIES[$booking['category']] ?? 'Free') : null,
             'ref'           => $booking['ref'],
@@ -240,8 +242,8 @@ function gate_counts(): array
 }
 
 /**
- * Detailed counts for the dashboard, split by adults/children and paid/free.
- * @return array{paid:array, free:array, all:array} each with people, adults, children, entered, entered_adults, entered_children, bookings
+ * Detailed counts for the dashboard, split by adults/children/group packs and paid/free.
+ * @return array{paid:array, free:array, all:array} each with people, adults, children, g2, g4 (packs), entered, entered_* , bookings
  */
 function people_counts(): array
 {
@@ -250,23 +252,31 @@ function people_counts(): array
                 COUNT(*) AS bookings,
                 COALESCE(SUM(quantity), 0) AS people,
                 COALESCE(SUM(child_qty), 0) AS children,
+                COALESCE(SUM(group2_qty), 0) AS g2, COALESCE(SUM(group4_qty), 0) AS g4,
                 COALESCE(SUM(CASE WHEN checked_in_at IS NOT NULL THEN quantity ELSE 0 END), 0) AS entered,
-                COALESCE(SUM(CASE WHEN checked_in_at IS NOT NULL THEN child_qty ELSE 0 END), 0) AS entered_children
+                COALESCE(SUM(CASE WHEN checked_in_at IS NOT NULL THEN child_qty ELSE 0 END), 0) AS entered_children,
+                COALESCE(SUM(CASE WHEN checked_in_at IS NOT NULL THEN group2_qty ELSE 0 END), 0) AS entered_g2,
+                COALESCE(SUM(CASE WHEN checked_in_at IS NOT NULL THEN group4_qty ELSE 0 END), 0) AS entered_g4
            FROM tk_bookings WHERE status = 'paid'
           GROUP BY CASE WHEN source = 'free' THEN 'free' ELSE 'paid' END"
     )->fetchAll();
-    $blank = ['bookings' => 0, 'people' => 0, 'adults' => 0, 'children' => 0, 'entered' => 0, 'entered_adults' => 0, 'entered_children' => 0];
+    $blank = ['bookings' => 0, 'people' => 0, 'adults' => 0, 'children' => 0, 'g2' => 0, 'g4' => 0,
+              'entered' => 0, 'entered_adults' => 0, 'entered_children' => 0, 'entered_g2' => 0, 'entered_g4' => 0];
     $out = ['paid' => $blank, 'free' => $blank];
     foreach ($rows as $r) {
         $k = $r['kind'];
         $out[$k] = [
             'bookings' => (int) $r['bookings'],
             'people' => (int) $r['people'],
-            'adults' => (int) $r['people'] - (int) $r['children'],
+            'adults' => (int) $r['people'] - (int) $r['children'] - 2 * (int) $r['g2'] - 4 * (int) $r['g4'],
             'children' => (int) $r['children'],
+            'g2' => (int) $r['g2'],
+            'g4' => (int) $r['g4'],
             'entered' => (int) $r['entered'],
-            'entered_adults' => (int) $r['entered'] - (int) $r['entered_children'],
+            'entered_adults' => (int) $r['entered'] - (int) $r['entered_children'] - 2 * (int) $r['entered_g2'] - 4 * (int) $r['entered_g4'],
             'entered_children' => (int) $r['entered_children'],
+            'entered_g2' => (int) $r['entered_g2'],
+            'entered_g4' => (int) $r['entered_g4'],
         ];
     }
     $out['all'] = [];

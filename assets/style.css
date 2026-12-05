@@ -133,6 +133,8 @@ input[type="color"] { padding: 4px; width: 72px; }
 .book-head h1, .book-head h2 { margin: 0 0 12px; }
 .price { font-family: var(--display); font-weight: 800; font-size: 1.5rem; white-space: nowrap; }
 .price span { font: 500 .8rem var(--body); color: var(--muted); margin-left: 2px; }
+.price-list { white-space: normal; line-height: 1.5; }
+.price-list b { font-weight: inherit; white-space: nowrap; }
 .stock { display: inline-block; font-size: .8rem; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, #fff); padding: 4px 10px; border-radius: 999px; margin: -4px 0 14px; }
 .stepper { display: flex; align-items: center; border: 1.5px solid var(--line); border-radius: 12px; overflow: hidden; width: 160px; }
 .stepper button { width: 48px; height: 48px; border: 0; background: #faf8f5; font: 600 1.4rem var(--body); color: var(--ink); cursor: pointer; }
@@ -645,3 +647,7 @@ h1, h2, h3, .stat-card strong, .stub-title, .chip, .lede, .prose, .kv dd { overf
 .danger-card .btn-danger:disabled { opacity: .5; cursor: not-allowed; }
 .danger-zone { margin-top: 28px; border-style: dashed; }
 .field-note { display: block; margin-top: 4px; font-size: .82rem; color: var(--ink-2); }
+.group-row { padding: 10px 12px; border: 2px dashed rgba(17,17,17,.25); border-radius: 12px; }
+.group-row .field { margin-bottom: 0; }
+.ttype-group { background: #f3f1ff; }
+.ttype-price .save { font-style: normal; font-weight: 700; font-size: .8rem; color: #1a7f37; margin-left: 4px; }

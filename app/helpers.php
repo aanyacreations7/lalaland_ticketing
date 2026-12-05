@@ -330,10 +330,34 @@ function child_tickets_on(): bool
     return child_price_paise() > 0;
 }
 
-/** "2 adults + 1 child", "1 adult", "3 children". */
-function people_label(int $adults, int $children): string
+/** Group packs on sale: [size => price in paise], only the switched-on ones. */
+function group_packs(): array
+{
+    if (setting('group_tickets_on') !== '1') {
+        return [];
+    }
+    $packs = [];
+    foreach ([2, 4] as $size) {
+        $p = trim(setting("group{$size}_price_rupees"));
+        if (setting("group{$size}_on") === '1' && $p !== '' && is_numeric($p) && (float) $p >= 1) {
+            $packs[$size] = rupees_to_paise($p);
+        }
+    }
+    return $packs;
+}
+
+/**
+ * "2 adults + 1 child", "Group of 4 + 1 child", "3 children".
+ * $group2 / $group4 are numbers of packs (a Group of 4 admits 4 people of any age).
+ */
+function people_label(int $adults, int $children, int $group2 = 0, int $group4 = 0): string
 {
     $parts = [];
+    foreach ([4 => $group4, 2 => $group2] as $size => $n) {
+        if ($n > 0) {
+            $parts[] = $n === 1 ? "Group of $size" : indian_number($n) . " groups of $size";
+        }
+    }
     if ($adults > 0) {
         $parts[] = indian_number($adults) . ' ' . ($adults === 1 ? 'adult' : 'adults');
     }
@@ -343,11 +367,16 @@ function people_label(int $adults, int $children): string
     return $parts ? implode(' + ', $parts) : '0';
 }
 
-/** Adults and children in a booking row. */
+/**
+ * Who a booking admits: [single adults, single children, group-of-2 packs, group-of-4 packs].
+ * quantity is always the total number of people.
+ */
 function booking_people(array $b): array
 {
     $children = (int) ($b['child_qty'] ?? 0);
-    return [max(0, (int) $b['quantity'] - $children), $children];
+    $g2 = (int) ($b['group2_qty'] ?? 0);
+    $g4 = (int) ($b['group4_qty'] ?? 0);
+    return [max(0, (int) $b['quantity'] - $children - 2 * $g2 - 4 * $g4), $children, $g2, $g4];
 }
 
 /** Thrown when many buyers are queued for the capacity lock at once. */

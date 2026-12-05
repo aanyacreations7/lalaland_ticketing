@@ -11,10 +11,11 @@ $user = require_role('staff');
 $s = settings();
 $price = price_paise('boxoffice');
 $childPrice = child_price_paise();
+$packs = group_packs();
 $childOn = child_tickets_on();
 $max = max_per_booking();
 $errors = [];
-$old = ['name' => '', 'phone' => '', 'email' => '', 'adults' => 1, 'children' => 0, 'payment_method' => 'cash'];
+$old = ['name' => '', 'phone' => '', 'email' => '', 'adults' => 1, 'children' => 0, 'group2' => 0, 'group4' => 0, 'payment_method' => 'cash'];
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     require_csrf(false);
@@ -34,6 +35,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         'email'          => mb_strtolower(trim((string) ($_POST['email'] ?? ''))),
         'adults'         => max(0, (int) ($_POST['adults'] ?? 1)),
         'children'       => $childOn ? max(0, (int) ($_POST['children'] ?? 0)) : 0,
+        'group2'         => isset($packs[2]) ? max(0, (int) ($_POST['group2'] ?? 0)) : 0,
+        'group4'         => isset($packs[4]) ? max(0, (int) ($_POST['group4'] ?? 0)) : 0,
         'payment_method' => ($_POST['payment_method'] ?? '') === 'upi_direct' ? 'upi_direct' : 'cash',
     ];
     $phone = normalize_phone($old['phone']);
@@ -46,7 +49,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if ($old['email'] !== '' && !filter_var($old['email'], FILTER_VALIDATE_EMAIL)) {
         $errors[] = 'Email looks wrong (or leave it empty).';
     }
-    $qty = $old['adults'] + $old['children'];
+    $qty = $old['adults'] + $old['children'] + 2 * $old['group2'] + 4 * $old['group4'];
     if ($qty < 1 || $qty > $max) {
         $errors[] = "Tickets must be 1 to $max in total.";
     }
@@ -58,7 +61,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
 
     if (!$errors) {
-        $amount = $price * $old['adults'] + $childPrice * $old['children'];
+        $amount = $price * $old['adults'] + $childPrice * $old['children']
+            + ($packs[2] ?? 0) * $old['group2'] + ($packs[4] ?? 0) * $old['group4'];
         try {
             $booking = with_capacity_lock(static function () use ($old, $phone, $qty, $amount, $user) {
                 if ($qty > tickets_left()) {
@@ -66,7 +70,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 }
                 return create_booking([
                     'name' => $old['name'], 'email' => $old['email'], 'phone' => $phone,
-                    'quantity' => $qty, 'child_qty' => $old['children'], 'amount_paise' => $amount, 'source' => 'boxoffice',
+                    'quantity' => $qty, 'child_qty' => $old['children'], 'group2_qty' => $old['group2'], 'group4_qty' => $old['group4'],
+                    'amount_paise' => $amount, 'source' => 'boxoffice',
                     'payment_method' => $old['payment_method'], 'status' => 'paid', 'created_by' => (int) $user['id'],
                 ]);
             });
@@ -99,6 +104,7 @@ if (!empty($_GET['done'])) {
 // This staff member's box office totals (for cash reconciliation).
 $mine = q_row(
     "SELECT COUNT(*) AS bookings, COALESCE(SUM(quantity),0) AS tickets, COALESCE(SUM(child_qty),0) AS children,
+            COALESCE(SUM(group2_qty),0) AS g2, COALESCE(SUM(group4_qty),0) AS g4,
             COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN amount_paise ELSE 0 END),0) AS cash,
             COALESCE(SUM(CASE WHEN payment_method = 'upi_direct' THEN amount_paise ELSE 0 END),0) AS upi
        FROM tk_bookings WHERE source = 'boxoffice' AND status = 'paid' AND created_by = ?",
@@ -132,7 +138,7 @@ render_header('Box office', ['nav' => 'staff', 'body_class' => 'page-boxoffice']
   <form method="post" class="card" autocomplete="off">
     <div class="book-head">
       <h1>Box office sale</h1>
-      <div class="price"><?= e(money($price)) ?><span>/adult</span><?php if ($childOn): ?> · <?= e(money($childPrice)) ?><span>/child</span><?php endif; ?></div>
+      <div class="price price-list"><b><?= e(money($price)) ?><span>/adult</span></b><?php if ($childOn): ?> · <b><?= e(money($childPrice)) ?><span>/child</span></b><?php endif; ?><?php foreach ($packs as $size => $gp): ?> · <b><?= e(money($gp)) ?><span>/group of <?= $size ?></span></b><?php endforeach; ?></div>
     </div>
     <a class="btn btn-block bo-qr-link" href="/booking-qr.php">Show booking QR for the queue</a>
     <p class="muted small">Tickets left: <?= tickets_left() ?></p>
@@ -155,8 +161,15 @@ render_header('Box office', ['nav' => 'staff', 'body_class' => 'page-boxoffice']
         </select>
       </label>
       <?php endif; ?>
+      <?php foreach ($packs as $size => $gp): ?>
+      <label class="field"><span>Group of <?= $size ?> <em>(<?= e(money($gp)) ?>, any ages)</em></span>
+        <select name="group<?= $size ?>" data-price="<?= $gp ?>" data-people="<?= $size ?>">
+          <?php for ($i = 0; $i <= intdiv($max, $size); $i++): ?><option value="<?= $i ?>" <?= $old['group' . $size] === $i ? 'selected' : '' ?>><?= $i ?></option><?php endfor; ?>
+        </select>
+      </label>
+      <?php endforeach; ?>
     </div>
-    <p class="bo-total">Total to collect: <strong id="bo-total"><?= e(money($price * $old['adults'] + $childPrice * $old['children'])) ?></strong></p>
+    <p class="bo-total">Total to collect: <strong id="bo-total"><?= e(money($price * $old['adults'] + $childPrice * $old['children'] + ($packs[2] ?? 0) * $old['group2'] + ($packs[4] ?? 0) * $old['group4'])) ?></strong></p>
     <fieldset class="seg">
       <legend>Paid by</legend>
       <label><input type="radio" name="payment_method" value="cash" <?= $old['payment_method'] === 'cash' ? 'checked' : '' ?>> Cash</label>
@@ -178,6 +191,6 @@ render_header('Box office', ['nav' => 'staff', 'body_class' => 'page-boxoffice']
   })();
   </script>
 
-  <p class="muted small center">Your box office sales: <?= (int) $mine['tickets'] ?> tickets<?= $childOn && (int) $mine['tickets'] > 0 ? ' (' . e(people_label((int) $mine['tickets'] - (int) $mine['children'], (int) $mine['children'])) . ')' : '' ?> · cash <?= e(money((int) $mine['cash'])) ?> · UPI <?= e(money((int) $mine['upi'])) ?></p>
+  <p class="muted small center">Your box office sales: <?= (int) $mine['tickets'] ?> tickets<?= ($childOn || $packs) && (int) $mine['tickets'] > 0 ? ' (' . e(people_label((int) $mine['tickets'] - (int) $mine['children'] - 2 * (int) $mine['g2'] - 4 * (int) $mine['g4'], (int) $mine['children'], (int) $mine['g2'], (int) $mine['g4'])) . ')' : '' ?> · cash <?= e(money((int) $mine['cash'])) ?> · UPI <?= e(money((int) $mine['upi'])) ?></p>
 </main>
 <?php render_footer(['nav' => 'staff']);

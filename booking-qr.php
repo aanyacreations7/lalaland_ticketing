@@ -61,7 +61,7 @@ header('Cache-Control: no-store');
   <div class="bq-box"><img src="data:<?= e($qrMime) ?>;base64,<?= $qr ?>" alt="QR code that opens <?= e($host) ?>"></div>
   <div class="bq-text">
     <span class="bq-url"><?= e($host) ?></span>
-    <p class="bq-price"><?= e(money($price)) ?> adult<?= $childOn ? ' · ' . e(money(child_price_paise())) . ' child (' . e($s['child_age_label']) . ')' : '' ?><?= $childOn && trim($s['free_under_label']) !== '' ? '<br>' . e($s['free_under_label']) : '' ?></p>
+    <p class="bq-price"><?= e(money($price)) ?> adult<?= $childOn ? ' · ' . e(money(child_price_paise())) . ' child (' . e($s['child_age_label']) . ')' : '' ?><?php foreach (group_packs() as $size => $gp): ?> · <?= e(money($gp)) ?> group of <?= $size ?><?php endforeach; ?><?= $childOn && trim($s['free_under_label']) !== '' ? '<br>' . e($s['free_under_label']) : '' ?></p>
   </div>
 <script>
 // Full screen + keep the screen awake while the QR is on display.

@@ -22,7 +22,7 @@ header('Cache-Control: no-store');
 
 $out = fopen('php://output', 'w');
 fwrite($out, "\xEF\xBB\xBF");
-fputcsv($out, ['Booking ID', 'Name', 'Phone', 'Email', $label, 'Tickets', 'Adults', 'Children', 'Amount (₹)', 'Channel', 'Payment method', 'Status',
+fputcsv($out, ['Booking ID', 'Name', 'Phone', 'Email', $label, 'Tickets', 'Adults', 'Children', 'Group of 2', 'Group of 4', 'Amount (₹)', 'Channel', 'Payment method', 'Status',
     'Created', 'Paid', 'Entered at', 'Entered by', 'Sold by', 'Razorpay order', 'Razorpay payment', 'Email status', 'WhatsApp status',
     'Free pass category', 'Note', 'Batch', 'Ticket link'], ',', '"', '');
 
@@ -37,7 +37,7 @@ while ($b = $stmt->fetch()) {
     fputcsv($out, array_map('csv_cell', [
         // "91 98765 43210": the spaces keep Excel from turning it into 9.19877E+11
         $b['ref'], $b['name'], $b['phone'] !== '' ? ltrim(pretty_phone($b['phone']), '+') : '', $b['email'], $b['extra_value'] ?? '', $b['quantity'],
-        booking_people($b)[0], booking_people($b)[1],
+        ...booking_people($b),
         number_format($b['amount_paise'] / 100, 2, '.', ''), $b['source'], $b['payment_method'], $b['status'],
         $b['created_at'], $b['paid_at'] ?? '', $b['checked_in_at'] ?? '',
         $users[(int) $b['checked_in_by']] ?? '', $users[(int) $b['created_by']] ?? '',

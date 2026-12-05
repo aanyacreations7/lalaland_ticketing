@@ -108,6 +108,8 @@ function schema_sql(): array
         extra_value VARCHAR(255) NULL,
         quantity INT NOT NULL,
         child_qty INT NOT NULL DEFAULT 0,
+        group2_qty INT NOT NULL DEFAULT 0,
+        group4_qty INT NOT NULL DEFAULT 0,
         amount_paise INT NOT NULL,
         source VARCHAR(16) NOT NULL DEFAULT 'online',
         payment_method VARCHAR(16) NOT NULL DEFAULT 'razorpay',
@@ -202,12 +204,13 @@ function install_schema(): void
     migrate_schema(); // fresh installs already have the columns; this records the version
 }
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 /**
  * Bring an existing database up to SCHEMA_VERSION. Safe to run many times and
  * from several requests at once: "column already exists" errors are ignored.
  * v2: child tickets (child_qty), free tickets (category, note, batch).
+ * v3: group tickets (group2_qty, group4_qty = number of packs).
  */
 function migrate_schema(): void
 {
@@ -218,6 +221,10 @@ function migrate_schema(): void
             'ALTER TABLE tk_bookings ADD COLUMN note VARCHAR(255) NULL',
             'ALTER TABLE tk_bookings ADD COLUMN batch VARCHAR(16) NULL',
             'CREATE INDEX ix_bookings_source ON tk_bookings (source, status)',
+        ],
+        3 => [
+            'ALTER TABLE tk_bookings ADD COLUMN group2_qty INT NOT NULL DEFAULT 0',
+            'ALTER TABLE tk_bookings ADD COLUMN group4_qty INT NOT NULL DEFAULT 0',
         ],
     ];
     $current = (int) (q_val("SELECT v FROM tk_settings WHERE k = 'schema_version'") ?? 0);
@@ -263,6 +270,11 @@ function settings_defaults(): array
         'child_age_label'      => '5 to 15',
         'adult_age_label'      => '16+',
         'free_under_label'     => 'Children under 5 enter free, no ticket needed.',
+        'group_tickets_on'     => '0',
+        'group2_on'            => '1',
+        'group2_price_rupees'  => '799',
+        'group4_on'            => '1',
+        'group4_price_rupees'  => '1499',
         'capacity'             => '200',
         'max_per_booking'      => '5',
         'sales_open'           => '0',

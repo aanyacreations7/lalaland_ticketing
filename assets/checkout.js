@@ -9,8 +9,13 @@
   var source = form.dataset.source || 'online';
   var types = form.querySelector('.ticket-types');
   var max = parseInt(types.dataset.max, 10) || 1;
-  var adultsInput = form.querySelector('input[name="adults"]');
-  var childrenInput = form.querySelector('input[name="children"]'); // absent when child tickets are off
+  // One stepper per ticket type: adults, children (if on), group2 / group4 (if on).
+  // data-people = people it admits, data-price = price in paise.
+  var steppers = Array.prototype.map.call(form.querySelectorAll('.ticket-types .stepper'), function (st) {
+    return { el: st, input: st.querySelector('input'), kind: st.dataset.kind,
+             people: parseInt(st.dataset.people, 10) || 1, price: parseInt(st.dataset.price, 10) || 0 };
+  });
+  var adults = steppers.filter(function (t) { return t.kind === 'adults'; })[0];
   var totalEl = form.querySelector('[data-total]');
   var errorEl = form.querySelector('.form-error');
   var submitBtn = form.querySelector('button[type="submit"]');
@@ -25,35 +30,37 @@
     var v = input ? parseInt(input.value, 10) : 0;
     return isNaN(v) || v < 0 ? 0 : v;
   }
-  // Keeps adults + children between 1 and max; `changed` is the input the user just edited.
+  function people() {
+    return steppers.reduce(function (n, t) { return n + num(t.input) * t.people; }, 0);
+  }
+  // Keeps the number of people between 1 and max; `changed` is the stepper just edited.
   function counts(changed) {
-    var a = num(adultsInput), c = num(childrenInput);
-    if (a + c > max) {
-      if (changed === childrenInput) c = Math.max(0, max - a); else a = Math.max(0, max - c);
-    }
-    if (a + c < 1) {
-      if (changed === childrenInput && childrenInput) c = 1; else a = 1;
-    }
-    adultsInput.value = a;
-    if (childrenInput) childrenInput.value = c;
-    form.querySelectorAll('.stepper').forEach(function (st) {
-      var input = st.querySelector('input');
-      var v = num(input);
-      st.querySelector('[data-step="-1"]').disabled = v <= 0 || a + c <= 1;
-      st.querySelector('[data-step="1"]').disabled = a + c >= max;
+    var t = changed || adults;
+    while (people() > max && num(t.input) > 0) t.input.value = num(t.input) - 1;
+    if (people() > max) steppers.forEach(function (s) { if (s !== adults) s.input.value = 0; });
+    if (people() < 1) adults.input.value = 1;
+    steppers.forEach(function (s) { s.input.value = num(s.input); });
+    var p = people(), amount = 0, out = { people: p };
+    steppers.forEach(function (s) {
+      var v = num(s.input);
+      amount += v * s.price;
+      out[s.kind] = v;
+      s.el.querySelector('[data-step="-1"]').disabled = v <= 0 || p - s.people < 1;
+      s.el.querySelector('[data-step="1"]').disabled = p + s.people > max;
     });
-    totalEl.textContent = rupees(price * a + childPrice * c);
-    return { adults: a, children: c, total: a + c };
+    out.amount = amount;
+    totalEl.textContent = rupees(amount);
+    return out;
   }
   types.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-step]');
     if (!btn || btn.disabled) return;
-    var input = btn.closest('.stepper').querySelector('input');
-    input.value = num(input) + parseInt(btn.dataset.step, 10);
-    counts(input);
+    var t = steppers.filter(function (s) { return s.el === btn.closest('.stepper'); })[0];
+    t.input.value = num(t.input) + parseInt(btn.dataset.step, 10);
+    counts(t);
   });
-  [adultsInput, childrenInput].forEach(function (input) {
-    if (input) input.addEventListener('input', function () { counts(input); });
+  steppers.forEach(function (t) {
+    t.input.addEventListener('input', function () { counts(t); });
   });
   counts();
 
@@ -73,8 +80,7 @@
     if (label) submitBtn.querySelector('.btn-label').innerHTML = label;
   }
   function resetButton() {
-    var n = counts();
-    setBusy(false, 'Pay <span data-total>' + rupees(price * n.adults + childPrice * n.children) + '</span>');
+    setBusy(false, 'Pay <span data-total>' + rupees(counts().amount) + '</span>');
     totalEl = form.querySelector('[data-total]');
   }
 
@@ -110,7 +116,8 @@
     var fd = new FormData(form);
     var data = {
       name: fd.get('name'), email: fd.get('email') || '', phone: fd.get('phone'),
-      adults: counts().adults, children: counts().children, extra_value: fd.get('extra_value') || '',
+      adults: counts().adults || 0, children: counts().children || 0, group2: counts().group2 || 0, group4: counts().group4 || 0,
+      extra_value: fd.get('extra_value') || '',
       terms: !!fd.get('terms'), website: fd.get('website') || '', source: source
     };
     var err = clientValidate(data);

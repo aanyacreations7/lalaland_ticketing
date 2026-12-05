@@ -34,6 +34,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         'child_age_label'      => mb_substr($p('child_age_label'), 0, 30),
         'adult_age_label'      => mb_substr($p('adult_age_label'), 0, 30),
         'free_under_label'     => mb_substr($p('free_under_label'), 0, 200),
+        'group_tickets_on'     => isset($_POST['group_tickets_on']) ? '1' : '0',
+        'group2_on'            => isset($_POST['group2_on']) ? '1' : '0',
+        'group2_price_rupees'  => $p('group2_price_rupees'),
+        'group4_on'            => isset($_POST['group4_on']) ? '1' : '0',
+        'group4_price_rupees'  => $p('group4_price_rupees'),
         'capacity'             => $p('capacity'),
         'max_per_booking'      => $p('max_per_booking'),
         'sales_open'           => isset($_POST['sales_open']) ? '1' : '0',
@@ -55,6 +60,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
     if ($new['gate_price_rupees'] !== '' && (!is_numeric($new['gate_price_rupees']) || (float) $new['gate_price_rupees'] < 1)) {
         $errors[] = 'Gate price must be at least ₹1, or empty to use the normal price.';
+    }
+    foreach ([2, 4] as $size) {
+        $gp = $new["group{$size}_price_rupees"];
+        if ($new["group{$size}_on"] === '1' && ($gp === '' || !is_numeric($gp) || (float) $gp < 1)) {
+            $errors[] = "Group of $size price must be at least ₹1 while it's switched on.";
+        }
+    }
+    if ($new['group_tickets_on'] === '1' && $new['group2_on'] !== '1' && $new['group4_on'] !== '1') {
+        $errors[] = 'Group tickets are on, but both Group of 2 and Group of 4 are off. Switch one on, or turn group tickets off.';
     }
     if ($new['child_price_rupees'] !== '' && (!is_numeric($new['child_price_rupees']) || (float) $new['child_price_rupees'] < 1)) {
         $errors[] = 'Child price must be at least ₹1, or empty to stop selling child tickets.';
@@ -108,12 +122,28 @@ render_header('Event settings', ['nav' => 'admin', 'body_class' => 'page-admin']
         <label class="field"><span>Adult gate / box office price (₹)</span><input name="gate_price_rupees" inputmode="decimal" value="<?= e($s['gate_price_rupees']) ?>" placeholder="Same as price"></label>
         <label class="field"><span>Child price (₹) <em>(online, gate and box office; empty = no child tickets)</em></span><input name="child_price_rupees" inputmode="decimal" value="<?= e($s['child_price_rupees']) ?>" placeholder="No child tickets"></label>
         <label class="field"><span>Capacity (people)</span><input name="capacity" inputmode="numeric" value="<?= e($s['capacity']) ?>" required></label>
-        <label class="field"><span>Max tickets per booking <em>(adults + children)</em></span><input name="max_per_booking" inputmode="numeric" value="<?= e($s['max_per_booking']) ?>" required></label>
+        <label class="field"><span>Max people per booking <em>(a Group of 4 counts as 4)</em></span><input name="max_per_booking" inputmode="numeric" value="<?= e($s['max_per_booking']) ?>" required></label>
       </div>
       <div class="grid-3">
         <label class="field"><span>Adult age <em>(shown to buyers)</em></span><input name="adult_age_label" value="<?= e($s['adult_age_label']) ?>" maxlength="30" placeholder="16+"></label>
         <label class="field"><span>Child age <em>(shown to buyers)</em></span><input name="child_age_label" value="<?= e($s['child_age_label']) ?>" maxlength="30" placeholder="5 to 15"></label>
         <label class="field"><span>Note under the ticket counters</span><input name="free_under_label" value="<?= e($s['free_under_label']) ?>" maxlength="200" placeholder="Children under 5 enter free, no ticket needed."></label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Group tickets</h2>
+      <label class="toggle"><input type="checkbox" name="group_tickets_on" <?= $s['group_tickets_on'] === '1' ? 'checked' : '' ?>> <span>Sell group tickets <em>(online, gate and box office)</em></span></label>
+      <p class="muted small">One price for a group of any ages. A Group of 4 counts as 4 people towards capacity and the max per booking.</p>
+      <div class="grid-2 group-rows">
+        <div class="group-row">
+          <label class="toggle"><input type="checkbox" name="group2_on" <?= $s['group2_on'] === '1' ? 'checked' : '' ?>> <span>Group of 2</span></label>
+          <label class="field"><span>Price (₹)</span><input name="group2_price_rupees" inputmode="decimal" value="<?= e($s['group2_price_rupees']) ?>" placeholder="799"></label>
+        </div>
+        <div class="group-row">
+          <label class="toggle"><input type="checkbox" name="group4_on" <?= $s['group4_on'] === '1' ? 'checked' : '' ?>> <span>Group of 4</span></label>
+          <label class="field"><span>Price (₹)</span><input name="group4_price_rupees" inputmode="decimal" value="<?= e($s['group4_price_rupees']) ?>" placeholder="1499"></label>
+        </div>
       </div>
     </section>
 
